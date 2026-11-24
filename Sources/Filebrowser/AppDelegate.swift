@@ -1,39 +1,39 @@
 import AppKit
+import FilebrowserCore
 
-/// Owns the app lifecycle and its windows.
+/// Owns the app lifecycle, the windows, the settings and the operations (KTD9, AS6).
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var windows: [NSWindow] = []
+    let settings = SettingsStore()
+    let operations = OperationCenter()
+    private var controllers: [BrowserWindowController] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
-        NSApp.mainMenu = minimalMenu()
-        openWindow()
+        NSWindow.allowsAutomaticWindowTabbing = false
+        NSApp.mainMenu = MainMenu.make()
+        // A URL from `open -a` may already have opened a window (KTD13).
+        if controllers.isEmpty { openWindow() }
         NSApp.activate()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    private func openWindow() {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 900, height: 600),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered, defer: false
-        )
-        window.title = "Filebrowser"
-        window.isReleasedWhenClosed = false
-        window.center()
-        window.makeKeyAndOrderFront(nil)
-        windows.append(window)
+    /// A Dock click without windows opens one in home (AS6).
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if controllers.isEmpty { openWindow() }
+        return true
     }
 
-    /// App menu with Quit only; U10 replaces this with MainMenu.
-    private func minimalMenu() -> NSMenu {
-        let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Quit Filebrowser", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let root = NSMenuItem()
-        root.submenu = appMenu
-        let menu = NSMenu()
-        menu.addItem(root)
-        return menu
+    @objc func newWindow(_ sender: Any?) { openWindow() }
+
+    /// Opens a new window on `directory` (R46).
+    @discardableResult
+    func openWindow(at directory: URL = FileManager.default.homeDirectoryForCurrentUser) -> BrowserWindowController {
+        let controller = BrowserWindowController(directory: directory, settings: settings, operations: operations) { [weak self] closed in
+            self?.controllers.removeAll { $0 === closed }
+        }
+        controllers.append(controller)
+        controller.showWindow(nil)
+        return controller
     }
 }

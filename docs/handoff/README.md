@@ -15,9 +15,9 @@
 
 | # | Taak | Status | Hangt af van | Raakt |
 |---|------|--------|--------------|-------|
-| 01 | window-en-haakjes (U10) | todo | - | `Sources/Filebrowser/AppDelegate.swift`, `MainMenu.swift`, `BrowserWindowController.swift`, `FileTableView.swift`, `PathBarView.swift` + stubs van alle overige app-bestanden |
-| 02 | toetsroute (U19) | todo | 01 | `Sources/Filebrowser/FileTableView+Keyboard.swift` |
-| 03 | favorietenbalk (U13) | todo | 01 | `Sources/Filebrowser/FavoritesBarView.swift` |
+| 01 | window-en-haakjes (U10) | done (checklist HP open) | - | `Sources/Filebrowser/AppDelegate.swift`, `MainMenu.swift`, `BrowserWindowController.swift`, `FileTableView.swift`, `PathBarView.swift` + stubs van alle overige app-bestanden |
+| 02 | toetsroute (U19) | doing | 01 | `Sources/Filebrowser/FileTableView+Keyboard.swift` |
+| 03 | favorietenbalk (U13) | doing | 01 | `Sources/Filebrowser/FavoritesBarView.swift` |
 | 04 | pad-en-preview (U11, U12) | todo | 02 | `Sources/Filebrowser/PathBarView.swift`, `PreviewPaneController.swift`, `MetadataView.swift`, `InfoPanelController.swift` |
 | 05 | menu-en-acties (U14) | todo | 04 | `Sources/FilebrowserCore/MenuModel.swift`, `Tests/FilebrowserCoreTests/MenuModelTests.swift`, `Sources/Filebrowser/ContextMenuBuilder.swift`, `ItemActions.swift`, `InputSheets.swift` |
 | 06 | slepen-sneltoets-installatie (U15, U16, U17) | todo | 03, 04, 05 | `Sources/Filebrowser/TransferActions.swift`, `FileTableView+DragDrop.swift`, `OperationCenter.swift`, `OperationPanelController.swift`, `GlobalHotkey.swift`, `SettingsWindowController.swift`, `AppDelegate.swift`, `PathBarView.swift`, `FavoritesBarView.swift`, `publish.sh`, `scripts/fb`, `docs/architecture.md`, `docs/acceptance.md` |
