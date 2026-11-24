@@ -14,6 +14,8 @@ Eén Swift package met twee targets en een testtarget (`Package.swift`):
 
 SwiftPM kent geen app-product. `scripts/build_app.sh <debug|release>` bouwt de executable, zet `.build/Filebrowser.app` in elkaar en signeert met de Apple Development-identiteit uit de keychain. `runlocal.sh` bouwt debug en opent de bundel.
 
+`publish.sh` installeert: identiteit en `VERSION` controleren, `swift test`, dan pas `VERSION` ophogen, release bouwen, de draaiende versie uit `/Applications` sluiten, de oude bundel naar de prullenbak, de nieuwe op zijn plek, registreren bij LaunchServices en `scripts/fb` naar `~/.local/bin/fb`. Een falende test stopt vóór er iets verandert; een fout daarna zet `VERSION` terug. `fb` is `open -b nl.harmsen.filebrowser` met het pad of de huidige map, zodat een bundel in `.build` nooit per ongeluk start.
+
 ## Kern
 
 | Bestand | Verantwoordelijkheid |
@@ -35,6 +37,23 @@ SwiftPM kent geen app-product. `scripts/build_app.sh <debug|release>` bouwt de e
 | `DirectoryWatcher` | FSEvents op de getoonde map, kinderen en kleinkinderen, met hooguit één melding per 0,5 s. |
 | `SettingsStore` | Favorieten, sortering per map en sneltoets in `UserDefaults`, met één notificatie per wijziging. Gebonden aan de main actor. |
 
+## Schil
+
+| Bestand | Verantwoordelijkheid |
+|---|---|
+| `AppDelegate` | Levenscyclus, alle windows, `SettingsStore`, `GlobalHotkey` en `OperationCenter`. `application(_:open:)` opent per map een window (`open -a`, `fb`), bij een koude start vóór `applicationDidFinishLaunching`. Afsluiten tijdens een operatie vraagt eerst. |
+| `MainMenu` | Het hoofdmenu in code, met de standaardselectors voor kopiëren, plakken en alles selecteren. |
+| `BrowserWindowController` | Eén window: voert invoer naar `BrowserState`, voert effecten uit, rendert, lijst en kijkt mee. Biedt `ItemActions` en `TransferActions` aan als extra doelen in de responder chain. |
+| `FileTableView` (+`Keyboard`, +`DragDrop`) | De lijst: de toetsroute via de tekstinvoer van AppKit, rijen slepen als file-URL en drops op een directory-rij of het lege vlak. |
+| `PathBarView` | Klikbare padonderdelen met het filter erachter, bewerkbaar als tekst; elk onderdeel is een dropdoel. |
+| `FavoritesBarView` | Favorietenknoppen; een drop op een knop verplaatst of kopieert erheen, een map tussen de knoppen wordt favoriet. |
+| `PreviewPaneController`, `MetadataView`, `InfoPanelController` | Preview pane, Quick Look en Get info. |
+| `ContextMenuBuilder`, `ItemActions`, `InputSheets` | Rechtermuis-menu uit `MenuModel` en de item-acties met hun invoervelden. |
+| `TransferActions` | Cmd+C, Cmd+V en Cmd+Option+V met file-URL's op het klembord, en de droplogica voor lijst, padbalk en favorietenbalk (`TransferPlanner` beslist). |
+| `OperationCenter`, `OperationPanelController` | Elke kopie of verplaatsing loopt op `CopyEngine` onder de app, niet onder een window. Het paneel verschijnt na 1 seconde of direct bij een vraag, toont per operatie voortgang en Annuleren, de conflictvraag en aan het eind de mislukte items. |
+| `GlobalHotkey` | Systeembrede sneltoets met Carbon `RegisterEventHotKey`, zonder Accessibility. Een toetsdruk heropent de eigen bundel via `NSWorkspace`. Weigert combinaties die macOS zelf gebruikt (`CopySymbolicHotKeys`). |
+| `SettingsWindowController` | Eén opnameveld voor de sneltoets; zonder Cmd of Ctrl geweigerd met de reden. |
+
 ## Gegevensstroom van toets tot scherm
 
 `BrowserState` is een waardetype met één ingang: `handle(Input) -> [Effect]`.
@@ -54,8 +73,11 @@ Sorteren gebeurt nooit in `BrowserState`: een klik op een kolomkop geeft `saveSo
 | Lijsten | Effect `list` naar `DirectoryLister`, uitkomst terug als invoer |
 | Mapwijzigingen | `DirectoryWatcher`-melding wordt `refresh`, of navigeren naar de ouder bij `gone` |
 | Instellingen | `SettingsStore`-notificaties naar alle windows |
-| File-operaties | Menu-acties naar `FileOperations` en `CopyEngine` |
+| File-operaties | Menu-acties naar `FileOperations`; Duplicate direct naar `CopyEngine` |
+| Klembord en slepen | `TransferActions` vraagt `TransferPlanner` om het dropdoel te beoordelen en start de operatie bij `OperationCenter` |
+| Operaties | `OperationCenter` draait `CopyEngine`; voortgang via een `Mutex` die het paneel elke 0,1 s leest, conflictvragen als async callback naar het paneel. Windows zien de uitkomst via hun watcher. |
+| Sneltoets | `GlobalHotkey` leest en schrijft `SettingsStore.hotkey`, alleen na een gelukte registratie |
 
 ## Stand
 
-De kern (U1 tot en met U9) en het icoon (U18) zijn gebouwd en getest. De app-schil is nog een leeg window met alleen een Quit-menu. Window, lijst, toetsroute, padbalk, preview, favorieten, menu's, slepen, sneltoets en installatie (U10 tot en met U17) volgen.
+Alle units (U1 tot en met U19) zijn gebouwd. De kern is gedekt door Swift Testing; de schil is alleen in de draaiende app te controleren. De acceptatie staat in `docs/acceptance.md`.

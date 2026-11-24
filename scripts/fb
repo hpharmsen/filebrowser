@@ -1,0 +1,5 @@
+#!/bin/zsh
+# Opens a Filebrowser window on each given path, or on the current directory (R51, KTD19).
+# The bundle ID, not the name, so a second Filebrowser.app (such as the one in .build) never starts by accident.
+(( $# )) || set -- "$PWD"
+exec open -b nl.harmsen.filebrowser "$@"

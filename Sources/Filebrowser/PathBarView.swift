@@ -125,6 +125,7 @@ final class PathBarView: NSView, NSTextFieldDelegate {
     private func button(_ title: String, _ url: URL) -> NSButton {
         let button = PathButton(title: title, target: self, action: #selector(componentClicked(_:)))
         button.url = url
+        button.transfers = controller?.transferActions
         return button
     }
 
@@ -134,9 +135,10 @@ final class PathBarView: NSView, NSTextFieldDelegate {
     }
 }
 
-/// A borderless path component that never takes the first responder.
+/// A borderless path component that never takes the first responder and accepts dropped items (R40).
 private final class PathButton: NSButton {
     var url: URL?
+    weak var transfers: TransferActions?
 
     convenience init(title: String, target: AnyObject, action: Selector) {
         self.init(frame: .zero)
@@ -147,5 +149,21 @@ private final class PathButton: NSButton {
         refusesFirstResponder = true
         font = .systemFont(ofSize: NSFont.systemFontSize)
         contentTintColor = .labelColor
+        registerForDraggedTypes([.fileURL])
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        let operation = url.flatMap { transfers?.dragOperation(sender, into: $0) } ?? []
+        showDropHighlight(!operation.isEmpty)
+        return operation
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { showDropHighlight(false) }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        showDropHighlight(false)
+        return url.map { transfers?.drop(sender, into: $0) ?? false } ?? false
     }
 }

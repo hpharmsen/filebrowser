@@ -18,6 +18,7 @@ final class FavoritesBarView: NSView {
         self.controller = controller
         super.init(frame: .zero)
         heightAnchor.constraint(equalToConstant: Self.height).isActive = true
+        registerForDraggedTypes([.fileURL])
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -83,6 +84,51 @@ final class FavoritesBarView: NSView {
             item.toolTip = button.toolTip
         }
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height), in: sender)
+    }
+
+    // MARK: Dropping (R27, R40)
+
+    /// On a button: a move or copy into that favorite. Between the buttons: directories become favorites.
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        let (target, operation) = drop(sender)
+        highlight(target)
+        return operation
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { highlight(nil) }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        highlight(nil)
+        let (target, operation) = drop(sender)
+        guard !operation.isEmpty else { return false }
+        if let button = target as? NSButton {
+            return controller?.transferActions.drop(sender, into: urls[button.tag]) ?? false
+        }
+        TransferActions.fileURLs(sender.draggingPasteboard).forEach { controller?.settings.addFavorite($0) }
+        return true
+    }
+
+    /// The view that lights up for the drop and what the drop would do.
+    private func drop(_ info: any NSDraggingInfo) -> (NSView?, NSDragOperation) {
+        let point = convert(info.draggingLocation, from: nil)
+        if let button = buttons.first(where: { !$0.isHidden && $0.frame.contains(point) }) {
+            let operation = controller?.transferActions.dragOperation(info, into: urls[button.tag]) ?? []
+            return (operation.isEmpty ? nil : button, operation)
+        }
+        let dropped = TransferActions.fileURLs(info.draggingPasteboard)
+        return !dropped.isEmpty && dropped.allSatisfy(Self.isFolder) ? (self, .link) : (nil, [])
+    }
+
+    private func highlight(_ target: NSView?) {
+        ([self] + buttons as [NSView]).forEach { $0.showDropHighlight($0 === target) }
+    }
+
+    /// A directory that is not a package, so an app never becomes a favorite.
+    private static func isFolder(_ url: URL) -> Bool {
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        return values?.isDirectory == true && values?.isPackage != true
     }
 
     private static func makeButton(title: String, target: AnyObject, action: Selector) -> NSButton {
