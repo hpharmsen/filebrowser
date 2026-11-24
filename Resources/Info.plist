@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>nl.harmsen.filebrowser</string>
+	<key>CFBundleName</key>
+	<string>Filebrowser</string>
+	<key>CFBundleDisplayName</key>
+	<string>Filebrowser</string>
+	<key>CFBundleExecutable</key>
+	<string>Filebrowser</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>__VERSION__</string>
+	<key>CFBundleVersion</key>
+	<string>__VERSION__</string>
+	<key>CFBundleIconFile</key>
+	<string>icon</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>27.0</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Filebrowser toont de inhoud van je bureaublad.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Filebrowser toont de inhoud van je Documenten-map.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Filebrowser toont de inhoud van je Downloads-map.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Filebrowser toont de inhoud van externe schijven.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Filebrowser toont de inhoud van netwerkschijven.</string>
+	<key>NSFileProviderDomainUsageDescription</key>
+	<string>Filebrowser toont de inhoud van iCloud Drive en andere file providers.</string>
+</dict>
+</plist>
