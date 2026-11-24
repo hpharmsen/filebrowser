@@ -33,6 +33,16 @@ func liveHeapBytes() -> Int {
         #expect(items.map(\.kind) == [.directory, .symlinkToDirectory, .file, .file, .brokenSymlink, .symlinkToFile, .package])
     }
 
+    @Test(arguments: [false, true])
+    func directorySymlinkIsListedOnItsLogicalPath(relative: Bool) async throws {
+        let tmp = try TempDir()
+        let map = try tmp.dir("map")
+        try tmp.file("map/a.txt")
+        let link = try tmp.link("naar-map", to: relative ? "map" : map.path)
+        let items = try await DirectoryLister.list(URL(filePath: link.path, directoryHint: .isDirectory))
+        #expect(items.map(\.url.path) == [link.appending(path: "a.txt").path])
+    }
+
     @Test func honoursGivenSortOrder() async throws {
         let tmp = try TempDir()
         try tmp.dir("map")

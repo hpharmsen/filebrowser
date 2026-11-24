@@ -29,17 +29,18 @@ public enum DirectoryLister {
     private static func read(_ url: URL) throws(ListingError) -> [FileItem] {
         let urls: [URL]
         do {
-            urls = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: FileItem.resourceKeys, options: [])
+            // The URL variant refuses a symlink as the directory itself (ENOTDIR), so it lists the resolved path.
+            urls = try FileManager.default.contentsOfDirectory(at: url.resolvingSymlinksInPath(), includingPropertiesForKeys: FileItem.resourceKeys, options: [])
         } catch { throw ListingError(error) }
         let keys = Set(FileItem.resourceKeys)
         var items: [FileItem] = []
         items.reserveCapacity(urls.count)
-        for (index, url) in urls.enumerated() {
+        for (index, child) in urls.enumerated() {
             if index % 1000 == 0, Task.isCancelled { throw .cancelled }
             // An item removed between listing and reading is simply skipped.
-            guard let values = try? url.resourceValues(forKeys: keys) else { continue }
-            // A fresh URL drops the enumerated URL's resource cache (KTD21).
-            let fresh = URL(filePath: url.path, directoryHint: values.isDirectory == true ? .isDirectory : .notDirectory)
+            guard let values = try? child.resourceValues(forKeys: keys) else { continue }
+            // A fresh URL under the logical directory drops the enumerated URL's resource cache (KTD21, AS8).
+            let fresh = url.appending(path: child.lastPathComponent, directoryHint: values.isDirectory == true ? .isDirectory : .notDirectory)
             items.append(FileItem(url: fresh, values: values))
         }
         return items
