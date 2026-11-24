@@ -17,9 +17,9 @@ final class InfoPanelController: NSWindowController, NSWindowDelegate {
     private init(_ item: FileItem) {
         url = item.url
         let base = MetadataView.rows(item)
-        let host = NSHostingView(rootView: MetadataView(rows: base))
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 260),
-                            styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
+        let host = NSHostingView(rootView: InfoContent(rows: base))
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 260),
+                            styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
         panel.isFloatingPanel = true
         panel.isReleasedWhenClosed = false
         panel.title = "\(item.name) Info"
@@ -28,7 +28,7 @@ final class InfoPanelController: NSWindowController, NSWindowDelegate {
         panel.delegate = self
         panel.center()
         Task {
-            host.rootView = MetadataView(rows: base + (await Self.extraRows(item.url)))
+            host.rootView = InfoContent(rows: base + (await Self.extraRows(item.url)))
         }
     }
 
@@ -55,5 +55,14 @@ final class InfoPanelController: NSWindowController, NSWindowDelegate {
     private nonisolated static func permissions(_ mode: Int) -> String {
         let letters = (0..<9).map { bit in mode & (1 << (8 - bit)) != 0 ? Array("rwx")[bit % 3] : "-" }
         return String(letters) + " (" + String(mode & 0o777, radix: 8) + ")"
+    }
+}
+
+/// The data block at a fixed width and its full height, so the panel grows with the rows (long paths wrap).
+private struct InfoContent: View {
+    let rows: [MetadataRow]
+
+    var body: some View {
+        MetadataView(rows: rows).frame(width: 460).fixedSize(horizontal: false, vertical: true)
     }
 }

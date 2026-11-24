@@ -34,7 +34,8 @@ enum ContextMenuBuilder {
         let apps = (preferred.map { [$0] } ?? []) + workspace.urlsForApplications(toOpen: url).filter { $0 != preferred }
         let menu = NSMenu()
         for app in apps {
-            let item = menu.addItem(withTitle: FileManager.default.displayName(atPath: app.path(percentEncoded: false)),
+            let name = FileManager.default.displayName(atPath: app.path(percentEncoded: false))
+            let item = menu.addItem(withTitle: name.hasSuffix(".app") ? String(name.dropLast(4)) : name,
                                     action: #selector(ItemActions.openWithApp(_:)), keyEquivalent: "")
             item.target = actions
             item.representedObject = [app, url]
