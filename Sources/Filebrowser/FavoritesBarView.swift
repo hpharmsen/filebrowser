@@ -1,9 +1,18 @@
 import AppKit
 
-/// The favorites bar above the list (R26); U13 fills this in.
+/// The favorites bar above the list (R26, R27): one button per favorite, the rest behind a menu at the end (AS23).
 final class FavoritesBarView: NSView {
     static let height: CGFloat = 28
+    private static let inset: CGFloat = 6
     private weak var controller: BrowserWindowController?
+    private var buttons: [NSButton] = []
+    private var urls: [URL] = []
+    private lazy var overflow: NSButton = {
+        let button = Self.makeButton(title: "»", target: self, action: #selector(showOverflow(_:)))
+        button.toolTip = "More favorites"
+        addSubview(button)
+        return button
+    }()
 
     init(controller: BrowserWindowController) {
         self.controller = controller
@@ -14,5 +23,81 @@ final class FavoritesBarView: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     /// Shows `favorites` in display order; called on start and on every change.
-    func show(_ favorites: [URL]) {}
+    func show(_ favorites: [URL]) {
+        buttons.forEach { $0.removeFromSuperview() }
+        urls = favorites
+        buttons = favorites.enumerated().map { index, url in
+            let button = Self.makeButton(title: url.lastPathComponent, target: self, action: #selector(open(_:)))
+            button.tag = index
+            button.toolTip = url.path(percentEncoded: false)
+            button.alphaValue = Self.exists(url) ? 1 : 0.4
+            let menu = NSMenu()
+            let remove = menu.addItem(withTitle: "Remove from favorites", action: #selector(remove(_:)), keyEquivalent: "")
+            remove.target = self
+            remove.representedObject = url
+            button.menu = menu
+            addSubview(button)
+            return button
+        }
+        needsLayout = true
+    }
+
+    /// Places the buttons left to right; when they do not all fit, the overflow button takes the right end.
+    override func layout() {
+        super.layout()
+        buttons.forEach { $0.sizeToFit() }
+        overflow.sizeToFit()
+        let total = buttons.reduce(Self.inset) { $0 + $1.frame.width } + Self.inset
+        let limit = bounds.width - Self.inset - (total > bounds.width ? overflow.frame.width : 0)
+        var x = Self.inset
+        for button in buttons {
+            button.isHidden = x + button.frame.width > limit
+            button.frame.origin = NSPoint(x: x, y: (bounds.height - button.frame.height) / 2)
+            x += button.frame.width
+        }
+        overflow.isHidden = total <= bounds.width
+        overflow.frame.origin = NSPoint(x: bounds.width - Self.inset - overflow.frame.width,
+                                        y: (bounds.height - overflow.frame.height) / 2)
+    }
+
+    /// Navigates to the favorite; a vanished one gives a message and keeps the current directory (AS13).
+    @objc private func open(_ sender: Any) {
+        let tag = (sender as? NSMenuItem)?.tag ?? (sender as? NSControl)?.tag ?? -1
+        guard urls.indices.contains(tag) else { return }
+        controller?.go(to: urls[tag])
+        controller?.focusList()
+    }
+
+    @objc private func remove(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        controller?.settings.removeFavorite(url)
+    }
+
+    /// Lists the favorites that did not fit.
+    @objc private func showOverflow(_ sender: NSButton) {
+        let menu = NSMenu()
+        for button in buttons where button.isHidden {
+            let item = menu.addItem(withTitle: button.title, action: #selector(open(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = button.tag
+            item.toolTip = button.toolTip
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height), in: sender)
+    }
+
+    private static func makeButton(title: String, target: AnyObject, action: Selector) -> NSButton {
+        let button = NSButton(title: title, target: target, action: action)
+        button.bezelStyle = .recessed
+        button.showsBorderOnlyWhileMouseInside = true
+        button.controlSize = .small
+        button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        button.refusesFirstResponder = true
+        return button
+    }
+
+    private static func exists(_ url: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path(percentEncoded: false), isDirectory: &isDirectory)
+            && isDirectory.boolValue
+    }
 }
