@@ -15,11 +15,11 @@
 
 | # | Taak | Status | Hangt af van | Raakt |
 |---|------|--------|--------------|-------|
-| 01 | window-en-haakjes (U10) | done (checklist HP open) | - | `Sources/Filebrowser/AppDelegate.swift`, `MainMenu.swift`, `BrowserWindowController.swift`, `FileTableView.swift`, `PathBarView.swift` + stubs van alle overige app-bestanden |
-| 02 | toetsroute (U19) | done (checklist HP open) | 01 | `Sources/Filebrowser/FileTableView+Keyboard.swift` |
-| 03 | favorietenbalk (U13) | done (checklist HP open) | 01 | `Sources/Filebrowser/FavoritesBarView.swift` |
-| 04 | pad-en-preview (U11, U12) | done (checklist HP open) | 02 | `Sources/Filebrowser/PathBarView.swift`, `PreviewPaneController.swift`, `MetadataView.swift`, `InfoPanelController.swift` |
-| 05 | menu-en-acties (U14) | done (checklist HP open) | 04 | `Sources/FilebrowserCore/MenuModel.swift`, `Tests/FilebrowserCoreTests/MenuModelTests.swift`, `Sources/Filebrowser/ContextMenuBuilder.swift`, `ItemActions.swift`, `InputSheets.swift` |
+| 01 | window-en-haakjes (U10) | done | - | `Sources/Filebrowser/AppDelegate.swift`, `MainMenu.swift`, `BrowserWindowController.swift`, `FileTableView.swift`, `PathBarView.swift` + stubs van alle overige app-bestanden |
+| 02 | toetsroute (U19) | done | 01 | `Sources/Filebrowser/FileTableView+Keyboard.swift` |
+| 03 | favorietenbalk (U13) | done | 01 | `Sources/Filebrowser/FavoritesBarView.swift` |
+| 04 | pad-en-preview (U11, U12) | done | 02 | `Sources/Filebrowser/PathBarView.swift`, `PreviewPaneController.swift`, `MetadataView.swift`, `InfoPanelController.swift` |
+| 05 | menu-en-acties (U14) | done | 04 | `Sources/FilebrowserCore/MenuModel.swift`, `Tests/FilebrowserCoreTests/MenuModelTests.swift`, `Sources/Filebrowser/ContextMenuBuilder.swift`, `ItemActions.swift`, `InputSheets.swift` |
 | 06 | slepen-sneltoets-installatie (U15, U16, U17) | done (checklist HP open) | 03, 04, 05 | `Sources/Filebrowser/TransferActions.swift`, `FileTableView+DragDrop.swift`, `OperationCenter.swift`, `OperationPanelController.swift`, `GlobalHotkey.swift`, `SettingsWindowController.swift`, `AppDelegate.swift`, `PathBarView.swift`, `FavoritesBarView.swift`, `publish.sh`, `scripts/fb`, `docs/architecture.md`, `docs/acceptance.md` |
 | 07 | vervolg: Duplicate via OperationCenter, één describe | done | 06 | `Sources/Filebrowser/ItemActions.swift`, `OperationPanelController.swift`, `OperationCenter.swift`, `BrowserWindowController.swift` |
 
