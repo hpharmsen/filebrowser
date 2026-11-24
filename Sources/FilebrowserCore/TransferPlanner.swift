@@ -36,15 +36,51 @@ public struct TransferPlanner: Sendable {
     }
 
     /// Volume and inode via `stat` or `lstat`.
-    public static let systemIdentify: Identify = { _, _ in nil }
+    public static let systemIdentify: Identify = { url, follow in
+        var info = stat()
+        guard (follow ? stat(url.path, &info) : lstat(url.path, &info)) == 0 else { return nil }
+        return ItemIdentity(volume: UInt64(UInt32(bitPattern: info.st_dev)), file: info.st_ino)
+    }
 
     /// The decision for each source when transferred into `destination`.
     public func plan(_ sources: [URL], into destination: URL, request: Request) -> [Step] {
-        sources.map { Step(source: $0, decision: .copy) }
+        let target = identify(destination, true)
+        return sources.map { source in
+            let item = identify(source, false)
+            let sameVolume = item?.volume == target?.volume
+            let move = switch request {
+            case .copy: false
+            case .move: true
+            case .drag(let option): !option && sameVolume
+            }
+            let decision: Decision =
+                if let item, ancestry(of: destination, followFirst: true).contains(item) { .refuse }
+                else if let target, identify(parent(of: source), true) == target { move ? .skip : .duplicate }
+                else if move { sameVolume ? .move : .moveAcrossVolumes }
+                else { .copy }
+            return Step(source: source, decision: decision)
+        }
     }
 
     /// Whether `item` is `directory` itself or lies anywhere inside it; such a directory may not be replaced.
     public func contains(_ directory: URL, _ item: URL) -> Bool {
-        false
+        guard let directory = identify(directory, false) else { return false }
+        return ancestry(of: item, followFirst: false).contains(directory)
+    }
+
+    /// The parent directory of an item with symlinks resolved, so its textual parents are its real ones.
+    private func parent(of url: URL) -> URL {
+        url.standardizedFileURL.deletingLastPathComponent().resolvingSymlinksInPath()
+    }
+
+    /// The identities of an item and every directory above it, up to the root.
+    private func ancestry(of url: URL, followFirst: Bool) -> [ItemIdentity] {
+        var ids = [identify(url, followFirst)].compactMap(\.self)
+        var current = parent(of: followFirst ? url.resolvingSymlinksInPath() : url)
+        while true {
+            if let id = identify(current, true) { ids.append(id) }
+            guard current.path != "/" else { return ids }
+            current = current.deletingLastPathComponent()
+        }
     }
 }

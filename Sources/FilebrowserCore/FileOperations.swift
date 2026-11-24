@@ -139,13 +139,13 @@ public enum FileOperations {
     }
 
     /// Whether anything, a broken symlink included, sits at `path`.
-    private static func exists(_ path: String) -> Bool {
+    static func exists(_ path: String) -> Bool {
         var info = stat()
         return lstat(path, &info) == 0
     }
 
     /// The error for a failed system call on `path`.
-    private static func fail(_ code: Int32, _ path: String) -> FileOperationError {
+    static func fail(_ code: Int32, _ path: String) -> FileOperationError {
         switch code {
         case EEXIST, ENOTEMPTY: .alreadyExists
         case ENOENT, ENOTDIR: .notFound
