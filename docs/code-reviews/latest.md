@@ -158,6 +158,8 @@ Twaalf findings kregen "fixen", allemaal `applied`. Kernfixes eerst met een rode
 - **K2.2**: identiteitscheck in `publish.sh` blijft, zodat publish faalt vóór de tests.
 
 ## Nog te doen
-- **A-B2** (was RISKY, HP: repareren): `fb` met een symlink naar een map moet de gelinkte map openen.
-- **A-B3** (was RISKY, HP: repareren): een gedropte symlink naar een map wordt favoriet als de gelinkte map.
 - **A-B6** (docs): `architecture.md:74` over `gone` rechtzetten.
+
+## Na de review
+- **A-B2**: `fb` met een symlink naar een map resolvet eerst voor de mapcontrole (`isDirectoryKey` volgt de laatste symlink niet, nagegaan: raw `false`, resolved `true`); het window houdt het logische pad.
+- **A-B3**: een gedropte symlink naar een map wordt favoriet als de gelinkte map.

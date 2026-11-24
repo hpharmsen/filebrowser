@@ -105,7 +105,8 @@ final class FavoritesBarView: NSView {
         if let button = target as? NSButton {
             return controller?.transferActions.drop(sender, into: urls[button.tag]) ?? false
         }
-        TransferActions.fileURLs(sender.draggingPasteboard).forEach { controller?.settings.addFavorite($0) }
+        // A symlink becomes a favorite as the directory it points to.
+        TransferActions.fileURLs(sender.draggingPasteboard).forEach { controller?.settings.addFavorite($0.resolvingSymlinksInPath()) }
         return true
     }
 
@@ -124,9 +125,9 @@ final class FavoritesBarView: NSView {
         ([self] + buttons as [NSView]).forEach { $0.showDropHighlight($0 === target) }
     }
 
-    /// A directory that is not a package, so an app never becomes a favorite.
+    /// A directory, or a symlink to one, that is not a package, so an app never becomes a favorite.
     private static func isFolder(_ url: URL) -> Bool {
-        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        let values = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
         return values?.isDirectory == true && values?.isPackage != true
     }
 

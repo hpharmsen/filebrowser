@@ -23,7 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Each opens a new window; a file opens its directory.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
-            let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+            // Resolve first: isDirectoryKey does not follow a final symlink; the window keeps the logical path (AS8).
+            let isDirectory = (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
             openWindow(at: isDirectory ? url : url.deletingLastPathComponent())
         }
     }
