@@ -24,6 +24,12 @@ extension FileTableView: NSTextInputClient {
 
     override func selectAll(_ sender: Any?) { controller?.send(.command(.selectAll)) }
 
+    /// Copy follows `MenuModel` like the other item commands (KTD20); the rest keeps NSTableView's own validation.
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        guard item.action == #selector(copy(_:)) else { return super.validateUserInterfaceItem(item) }
+        return MenuModel.isEnabled(.copy, count: controller?.state.commandTargets.count ?? 0)
+    }
+
     // MARK: NSTextInputClient
 
     func insertText(_ string: Any, replacementRange: NSRange) {
