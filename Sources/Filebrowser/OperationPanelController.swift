@@ -140,10 +140,7 @@ final class OperationPanelController: NSObject {
         case .refused: "cannot go into itself or one of its own folders"
         case .cannotReplace: "cannot replace a folder that contains it"
         case .unsupported: "special files are not copied"
-        case .failed(.notFound): "the item no longer exists"
-        case .failed(.permissionDenied(let path)): "no permission for “\(URL(filePath: path).lastPathComponent)”"
-        case .failed(.underlying(let text)): text
-        case .failed(let error): "\(error)"
+        case .failed(let error): ItemActions.describe(error)
         }
     }
 }

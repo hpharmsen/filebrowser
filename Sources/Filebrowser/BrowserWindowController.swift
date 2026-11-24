@@ -8,7 +8,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
     NSTextFieldDelegate, NSMenuItemValidation, NSToolbarDelegate, NSToolbarItemValidation {
     let settings: SettingsStore
     private(set) var state = BrowserState()
-    private(set) lazy var itemActions = ItemActions(controller: self)
+    private(set) lazy var itemActions = ItemActions(controller: self, operations: operations)
     private(set) lazy var transferActions = TransferActions(controller: self, operations: operations)
 
     private let operations: OperationCenter

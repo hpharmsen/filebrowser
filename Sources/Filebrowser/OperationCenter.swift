@@ -12,7 +12,9 @@ final class OperationCenter {
     var isRunning: Bool { !running.isEmpty }
 
     /// Transfers `sources` into `destination`; the panel appears after one second, or at once for a question (AS16).
-    func start(_ sources: [URL], into destination: URL, request: TransferPlanner.Request) {
+    /// `placed` gets the items that arrived, also after a cancel.
+    func start(_ sources: [URL], into destination: URL, request: TransferPlanner.Request,
+               placed: @escaping ([URL]) -> Void = { _ in }) {
         guard !sources.isEmpty else { return }
         let operation = Transfer(title: Self.title(sources, destination, request))
         let box = operation.progress
@@ -24,6 +26,7 @@ final class OperationCenter {
                 await panel.ask(conflict, for: operation)
             }
             self?.finish(operation, summary)
+            placed(summary.placed)
         }
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))

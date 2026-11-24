@@ -5,9 +5,11 @@ import FilebrowserCore
 /// Context-menu items carry their targets as `[URL]`; main-menu items go through `BrowserState` (AS2).
 final class ItemActions: NSObject, NSMenuItemValidation {
     private weak var controller: BrowserWindowController?
+    private let operations: OperationCenter
 
-    init(controller: BrowserWindowController) {
+    init(controller: BrowserWindowController, operations: OperationCenter) {
         self.controller = controller
+        self.operations = operations
     }
 
     /// Runs a command that `BrowserState` resolved to `urls`.
@@ -150,17 +152,10 @@ final class ItemActions: NSObject, NSMenuItemValidation {
         NSPasteboard.general.setString(urls.map(Self.path).joined(separator: "\n"), forType: .string)
     }
 
-    /// A Finder-named copy next to each original, through the copy engine (R38).
+    /// A Finder-named copy next to each original, with progress and cancel in the operations panel (R38, KTD9).
     private func duplicate(_ urls: [URL]) {
         guard let directory = urls.first?.deletingLastPathComponent() else { return }
-        Task { [weak self] in
-            let summary = await CopyEngine().run(urls, into: directory, request: .copy) { _ in .init(.keepBoth) }
-            if let problem = summary.problems.first {
-                let reason = if case let .failed(error) = problem.reason { Self.describe(error) } else { "\(problem.reason)" }
-                self?.controller?.showMessage("Could not duplicate “\(problem.source.lastPathComponent)”: \(reason)")
-            }
-            summary.placed.first.map { self?.reveal($0) }
-        }
+        operations.start(urls, into: directory, request: .copy) { [weak self] placed in placed.first.map { self?.reveal($0) } }
     }
 
     /// Asks once when a directory is among the items (R31, AS17).
@@ -250,8 +245,8 @@ final class ItemActions: NSObject, NSMenuItemValidation {
         return mode.map { String($0 & 0o7777, radix: 8) } ?? ""
     }
 
-    /// A message with the reason (U14: an action without write permission says why).
-    private static func describe(_ error: FileOperationError) -> String {
+    /// A message with the reason (U14: an action without write permission says why); also used by the operations panel.
+    static func describe(_ error: FileOperationError) -> String {
         switch error {
         case .alreadyExists: "An item with that name already exists."
         case .invalidName: "That name is not allowed."
