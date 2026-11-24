@@ -20,6 +20,7 @@ public enum DirectoryLister {
     @concurrent
     public static func list(_ url: URL, order: ItemSortOrder = ItemSortOrder()) async throws(ListingError) -> [FileItem] {
         // An async task has no autorelease pool of its own; without one the enumerated URLs outlive the listing.
+        // `autoreleasepool` rethrows untyped errors, so the Result carries the typed `ListingError` out.
         let items = try autoreleasepool { Result { () throws(ListingError) in try read(url) } }.get()
         let sorted = ItemSorter.sorted(items, by: order)
         if Task.isCancelled { throw .cancelled }

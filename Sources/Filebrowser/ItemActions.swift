@@ -29,7 +29,7 @@ final class ItemActions: NSObject, NSMenuItemValidation {
             reveal(try FileOperations.rename(url, to: name))
             return nil
         } catch .alreadyExists {
-            return "“\(name)” already exists."
+            return Self.alreadyExists(name)
         } catch {
             return Self.describe(error)
         }
@@ -37,7 +37,7 @@ final class ItemActions: NSObject, NSMenuItemValidation {
 
     /// The listed item at `url`, or read from disk for the shown directory.
     func item(_ url: URL) -> FileItem? {
-        controller?.state.items.first { $0.url == url } ?? (try? FileItem(url: url))
+        controller?.state.item(url) ?? (try? FileItem(url: url))
     }
 
     // MARK: Main menu and context menu
@@ -45,7 +45,7 @@ final class ItemActions: NSObject, NSMenuItemValidation {
     /// Item commands follow `MenuModel` and are off unless the list has the focus, so a text field keeps its keys (KTD20).
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         guard let action = item.action.flatMap({ Self.mainMenu[$0] }) else { return true }
-        guard let controller, controller.window?.firstResponder is FileTableView else { return false }
+        guard let controller, controller.listHasFocus else { return false }
         return MenuModel.isEnabled(action, count: controller.state.commandTargets.count)
     }
 
@@ -94,10 +94,9 @@ final class ItemActions: NSObject, NSMenuItemValidation {
 
     @objc func chmod(_ sender: Any?) {
         let urls = targets(sender)
-        guard let window = controller?.window, !urls.isEmpty else { return }
-        let subject = urls.count == 1 ? "“\(urls[0].lastPathComponent)”" : "\(urls.count) items"
+        guard let window = controller?.window else { return }
         let mode = urls.count == 1 ? Self.mode(urls[0]) : ""
-        InputSheets.ask("Permissions for \(subject), such as +x, u+x or 644:", initial: mode, in: window) { text in
+        InputSheets.ask("Permissions for \(Self.subject(urls)), such as +x, u+x or 644:", initial: mode, in: window) { text in
             do throws(FileOperationError) { try FileOperations.setMode(text, on: urls) } catch { return Self.describe(error) }
             return nil
         }
@@ -132,7 +131,6 @@ final class ItemActions: NSObject, NSMenuItemValidation {
 
     @objc func compress(_ sender: Any?) {
         let urls = targets(sender)
-        guard !urls.isEmpty else { return }
         Task { [weak self] in
             switch await Self.zip(urls) {
             case let .success(archive): self?.reveal(archive)
@@ -160,10 +158,9 @@ final class ItemActions: NSObject, NSMenuItemValidation {
 
     /// Asks once when a directory is among the items (R31, AS17).
     private func trash(_ urls: [URL]) {
-        guard let window = controller?.window, !urls.isEmpty else { return }
+        guard let window = controller?.window else { return }
         guard urls.contains(where: { item($0)?.kind == .directory }) else { return trashNow(urls) }
-        let subject = urls.count == 1 ? "“\(urls[0].lastPathComponent)”" : "\(urls.count) items"
-        InputSheets.confirm("Move \(subject) to the Trash?", button: "Move to Trash", in: window) { [weak self] in
+        InputSheets.confirm("Move \(Self.subject(urls)) to the Trash?", button: "Move to Trash", in: window) { [weak self] in
             self?.trashNow(urls)
         }
     }
@@ -179,8 +176,7 @@ final class ItemActions: NSObject, NSMenuItemValidation {
         if let failure { controller?.showMessage(failure) }
         guard let window = controller?.window, let first = noTrash.first else { return }
         let volume = (try? first.resourceValues(forKeys: [.volumeNameKey]))?.volumeName ?? "this volume"
-        let subject = noTrash.count == 1 ? "“\(first.lastPathComponent)”" : "\(noTrash.count) items"
-        InputSheets.confirm("Delete \(subject) permanently?", info: "The volume “\(volume)” has no Trash. This cannot be undone.",
+        InputSheets.confirm("Delete \(Self.subject(noTrash)) permanently?", info: "The volume “\(volume)” has no Trash. This cannot be undone.",
                             button: "Delete", in: window) { [weak self] in
             for url in noTrash {
                 do throws(FileOperationError) { try FileOperations.deletePermanently(url) } catch { self?.controller?.showMessage(Self.describe(error)) }
@@ -194,7 +190,7 @@ final class ItemActions: NSObject, NSMenuItemValidation {
         guard let directory = targets(sender).first, let window = controller?.window else { return }
         InputSheets.ask("\(title) in “\(directory.lastPathComponent)”:", initial: initial, in: window) { [weak self] name in
             do throws(FileOperationError) { self?.reveal(try make(name, directory)) } catch {
-                return error == .alreadyExists ? "“\(name)” already exists." : Self.describe(error)
+                return error == .alreadyExists ? Self.alreadyExists(name) : Self.describe(error)
             }
             return nil
         }
@@ -202,7 +198,6 @@ final class ItemActions: NSObject, NSMenuItemValidation {
 
     // MARK: Helpers
 
-    /// Context-menu items carry their targets; the main menu acts through `BrowserState`.
     private func targets(_ sender: Any?) -> [URL] {
         (sender as? NSMenuItem)?.representedObject as? [URL] ?? controller?.state.commandTargets ?? []
     }
@@ -239,10 +234,17 @@ final class ItemActions: NSObject, NSMenuItemValidation {
         return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
     }
 
+    private static func alreadyExists(_ name: String) -> String { "“\(name)” already exists." }
+
     /// The current permissions in octal, such as `644`.
     private static func mode(_ url: URL) -> String {
         let mode = (try? FileManager.default.attributesOfItem(atPath: path(url)))?[.posixPermissions] as? Int
         return mode.map { String($0 & 0o7777, radix: 8) } ?? ""
+    }
+
+    /// "“a.txt”" for one item, "3 items" for more; also used by the operations panel.
+    static func subject(_ urls: [URL]) -> String {
+        urls.count == 1 ? "“\(urls[0].lastPathComponent)”" : "\(urls.count) items"
     }
 
     /// A message with the reason (U14: an action without write permission says why); also used by the operations panel.

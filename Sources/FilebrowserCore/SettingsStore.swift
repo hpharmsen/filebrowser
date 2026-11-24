@@ -95,6 +95,7 @@ public struct Hotkey: Codable, Equatable, Sendable {
 
     private static func encode<T: Encodable>(_ value: T) -> Data {
         let encoder = JSONEncoder()
+        // Stable bytes for equal values, so `store` skips writing an unchanged value.
         encoder.outputFormatting = .sortedKeys
         return (try? encoder.encode(value)) ?? Data()
     }

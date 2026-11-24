@@ -94,8 +94,6 @@ final class PreviewPaneController: NSViewController {
         panel.orderFront(nil)
     }
 
-    var acceptsQuickLook: Bool { true }
-
     func beginQuickLook(_ panel: QLPreviewPanel) {
         quickLookActive = true
         panel.dataSource = self

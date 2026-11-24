@@ -11,11 +11,6 @@ public enum MenuModel {
     public struct Entry: Sendable, Hashable {
         public let action: Action
         public let isEnabled: Bool
-
-        public init(_ action: Action, _ isEnabled: Bool) {
-            self.action = action
-            self.isEnabled = isEnabled
-        }
     }
 
     /// The right-click menu for the clicked item at `url`, or for the shown directory when `kind` is nil.
@@ -30,7 +25,7 @@ public enum MenuModel {
         let eject = kind != nil && url.deletingLastPathComponent().standardizedFileURL.path == "/Volumes"
         // The empty area always acts on the one shown directory.
         let count = kind == nil ? 1 : selectionCount
-        return ((eject ? [.eject] : []) + actions).map { Entry($0, isEnabled($0, count: count)) }
+        return ((eject ? [.eject] : []) + actions).map { Entry(action: $0, isEnabled: isEnabled($0, count: count)) }
     }
 
     /// Whether `action` applies to `count` command targets; also drives the main menu.

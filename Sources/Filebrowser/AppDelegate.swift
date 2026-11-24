@@ -60,13 +60,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Opens a new window on `directory` (R46).
-    @discardableResult
-    func openWindow(at directory: URL = FileManager.default.homeDirectoryForCurrentUser) -> BrowserWindowController {
+    func openWindow(at directory: URL = FileManager.default.homeDirectoryForCurrentUser) {
         let controller = BrowserWindowController(directory: directory, settings: settings, operations: operations) { [weak self] closed in
             self?.controllers.removeAll { $0 === closed }
         }
         controllers.append(controller)
         controller.showWindow(nil)
-        return controller
     }
 }

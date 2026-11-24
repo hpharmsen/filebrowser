@@ -2,7 +2,6 @@ import AppKit
 
 /// The favorites bar above the list (R26, R27): one button per favorite, the rest behind a menu at the end (AS23).
 final class FavoritesBarView: NSView {
-    static let height: CGFloat = 28
     private static let inset: CGFloat = 6
     private weak var controller: BrowserWindowController?
     private var buttons: [NSButton] = []
@@ -17,7 +16,7 @@ final class FavoritesBarView: NSView {
     init(controller: BrowserWindowController) {
         self.controller = controller
         super.init(frame: .zero)
-        heightAnchor.constraint(equalToConstant: Self.height).isActive = true
+        heightAnchor.constraint(equalToConstant: 28).isActive = true
         registerForDraggedTypes([.fileURL])
     }
 
@@ -31,7 +30,7 @@ final class FavoritesBarView: NSView {
             let button = Self.makeButton(title: url.lastPathComponent, target: self, action: #selector(open(_:)))
             button.tag = index
             button.toolTip = url.path(percentEncoded: false)
-            button.alphaValue = Self.exists(url) ? 1 : 0.4
+            button.alphaValue = Self.isExistingDirectory(url) ? 1 : 0.4
             let menu = NSMenu()
             let remove = menu.addItem(withTitle: "Remove from favorites", action: #selector(remove(_:)), keyEquivalent: "")
             remove.target = self
@@ -141,7 +140,7 @@ final class FavoritesBarView: NSView {
         return button
     }
 
-    private static func exists(_ url: URL) -> Bool {
+    private static func isExistingDirectory(_ url: URL) -> Bool {
         var isDirectory: ObjCBool = false
         return FileManager.default.fileExists(atPath: url.path(percentEncoded: false), isDirectory: &isDirectory)
             && isDirectory.boolValue

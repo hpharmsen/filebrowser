@@ -55,10 +55,9 @@ final class OperationCenter {
         case .copy: false
         case .move: true
         case .drag: TransferPlanner().plan(sources, into: destination, request: request)
-            .contains { $0.decision == .move || $0.decision == .moveAcrossVolumes }
+            .contains { $0.decision.isMove }
         }
-        let subject = sources.count == 1 ? "“\(sources[0].lastPathComponent)”" : "\(sources.count) items"
-        return "\(moves ? "Moving" : "Copying") \(subject) to “\(destination.lastPathComponent)”"
+        return "\(moves ? "Moving" : "Copying") \(ItemActions.subject(sources)) to “\(destination.lastPathComponent)”"
     }
 }
 

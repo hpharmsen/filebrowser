@@ -13,17 +13,15 @@ public struct NavigationHistory: Sendable, Hashable {
         forward = []
     }
 
-    /// Steps back from `current` and returns the directory to show.
-    public mutating func goBack(from current: URL) -> URL? {
-        guard let target = back.popLast() else { return nil }
+    /// Steps back from `current`; does nothing when there is no way back.
+    public mutating func goBack(from current: URL) {
+        guard back.popLast() != nil else { return }
         forward.append(current)
-        return target
     }
 
-    /// Steps forward from `current` and returns the directory to show.
-    public mutating func goForward(from current: URL) -> URL? {
-        guard let target = forward.popLast() else { return nil }
+    /// Steps forward from `current`; does nothing when there is no way forward.
+    public mutating func goForward(from current: URL) {
+        guard forward.popLast() != nil else { return }
         back.append(current)
-        return target
     }
 }

@@ -66,7 +66,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    // MARK: Hooks for the other shell files
+    // MARK: Interface
 
     /// The single input point for mouse, column headers and keys (KTD4).
     func send(_ input: BrowserState.Input) {
@@ -77,11 +77,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
             return
         }
         perform(state.handle(input))
-        var arrived = false
-        switch input {
-        case .itemsArrived: arrived = true; applyAfterArrival()
-        case .listingFailed: arrived = true
-        default: break
+        if case .itemsArrived = input { applyAfterArrival() }
+        let arrived = switch input {
+        case .itemsArrived, .listingFailed: true
+        default: false
         }
         render(reload: arrived)
     }
@@ -99,6 +98,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
         let same = target.standardizedFileURL.path == state.directory?.standardizedFileURL.path && state.focus != .loading
         send(same ? .refresh : .navigate(target))
     }
+
+    /// Whether the list is first responder, so item commands leave a text field's keys alone (KTD20).
+    var listHasFocus: Bool { window?.firstResponder is FileTableView }
 
     /// Gives the first responder back to the list, for the path editor, input sheets and the preview pane.
     func focusList() { window?.makeFirstResponder(tableView) }
@@ -139,9 +141,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
 
     // MARK: Quick Look role, forwarded to the preview pane; QLPreviewPanel calls these on the main thread
 
-    nonisolated override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool {
-        MainActor.assumeIsolated { previewPane.acceptsQuickLook }
-    }
+    nonisolated override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { true }
 
     nonisolated override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
         MainActor.assumeIsolated { previewPane.beginQuickLook(panel) }
@@ -164,18 +164,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
                 if command == .copy { transferActions.copy(urls) } else { itemActions.perform(command, on: urls) }
             case let .scrollTo(url): scrollTarget = url.lastPathComponent
             case let .message(text): showMessage(text)
-            case .cancelListing:
-                listing?.task.cancel()
-                listing = nil
+            case .cancelListing: cancelListing()
             case let .saveSortOrder(order, url): settings.setSortOrder(order, for: url)
             }
         }
+        // A cancelled or failed listing leaves the watcher on its target; point it back at the shown directory.
         if listing == nil { watch(state.directory) }
     }
 
     /// The watcher starts before the listing; the sort order is read per directory (KTD7, R9).
     private func startListing(_ url: URL, _ sequence: Int) {
-        listing?.task.cancel()
+        cancelListing()
         watch(url)
         let order = settings.sortOrder(for: url, as: ItemSortOrder.self) ?? ItemSortOrder()
         let task = Task { [weak self] in
@@ -189,6 +188,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
         }
         listing = (task, sequence)
         if state.focus == .loading { announceLoading() }
+    }
+
+    private func cancelListing() {
+        listing?.task.cancel()
+        listing = nil
     }
 
     private func listingFinished(_ input: BrowserState.Input, _ sequence: Int) {
@@ -227,6 +231,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
 
     /// A change relists; a vanished directory fails the relisting, which climbs to the nearest parent (AS13).
     private func directoryChanged(_ url: URL) {
+        // An event queued before the watcher moved belongs to a directory that is no longer shown.
         guard url == watched else { return }
         send(.refresh)
     }
@@ -261,7 +266,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
         }
         let focus = state.focus
         tableView.enumerateAvailableRowViews { view, row in (view as? FileRowView)?.isTarget = row == 0 && focus == .filter }
-        if let name = scrollTarget, let row = shown.rows.firstIndex(where: { shown.items[$0].name == name }) {
+        if let name = scrollTarget, let row = row(named: name) {
             tableView.scrollRowToVisible(row)
         }
         scrollTarget = nil
@@ -269,7 +274,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
         emptyLabel.stringValue = state.emptyText ?? ""
         emptyLabel.isHidden = state.emptyText == nil
         if focus != .loading, statusLabel.stringValue == "Loading…" { hideMessage() }
-        previewPane.show(state.previewTarget.flatMap { url in state.items.first { $0.url == url } })
+        previewPane.show(state.previewTarget.flatMap(state.item))
         for column in tableView.tableColumns {
             let sorted = column.identifier.rawValue == state.sortOrder.column.rawValue
             let image = state.sortOrder.ascending ? "NSAscendingSortIndicator" : "NSDescendingSortIndicator"
@@ -279,11 +284,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
         window?.representedURL = state.directory
     }
 
+    /// By name, not URL: names are unique within one directory and cheaper to hash (KTD21).
     private func selectedRows() -> IndexSet {
         let names = Set(state.selection.map(\.lastPathComponent))
         guard !names.isEmpty else { return [] }
-        return IndexSet(shown.rows.indices.filter { names.contains(shown.items[shown.rows[$0]].name) })
+        return IndexSet(shown.rows.indices.filter { names.contains(item($0).name) })
     }
+
+    private func item(_ row: Int) -> FileItem { shown.items[shown.rows[row]] }
+
+    private func row(named name: String) -> Int? { shown.rows.indices.first { item($0).name == name } }
 
     private func hideMessage() {
         messageTask?.cancel()
@@ -296,10 +306,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
     /// Opens the name cell with the name selected without extension (AS18).
     private func beginRename(_ url: URL) {
         guard renaming == nil,
-              let row = shown.rows.firstIndex(where: { shown.items[$0].name == url.lastPathComponent }) else { return }
+              let row = row(named: url.lastPathComponent) else { return }
         tableView.scrollRowToVisible(row)
         guard let field = (tableView.view(atColumn: 0, row: row, makeIfNecessary: true) as? NSTableCellView)?.textField else { return }
-        let item = shown.items[shown.rows[row]]
+        let item = item(row)
         renaming = url
         renameField = field
         field.stringValue = item.name
@@ -352,7 +362,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
 
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         guard let id = column?.identifier else { return nil }
-        let item = shown.items[shown.rows[row]]
+        let item = item(row)
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NSTableCellView ?? makeCell(id)
         switch id.rawValue {
         case "name":
@@ -373,7 +383,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
     /// Clicks, Shift- and Cmd-clicks and right-clicks arrive as a selection input (KTD4).
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !rendering else { return }
-        send(.userSelected(tableView.selectedRowIndexes.map { shown.items[shown.rows[$0]].url }))
+        send(.userSelected(tableView.selectedRowIndexes.map { item($0).url }))
     }
 
     func tableView(_ tableView: NSTableView, didClick column: NSTableColumn) {
@@ -483,6 +493,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
         split.dividerStyle = .thin
         split.addArrangedSubview(list)
         split.addArrangedSubview(previewPane.view)
+        // The list takes up window resizing, so the preview keeps its width.
         split.setHoldingPriority(.defaultLow - 1, forSubviewAt: 0)
         split.autosaveName = "PreviewSplit"
         statusLabel.textColor = .secondaryLabelColor
@@ -512,13 +523,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
 
     /// Stops listing and watching and lets go of everything that outlives the window (U10 step 4).
     func windowWillClose(_ notification: Notification) {
-        listing?.task.cancel()
-        listing = nil
+        cancelListing()
         loadingTask?.cancel()
         messageTask?.cancel()
-        watcher?.stop()
-        watcher = nil
-        watched = nil
+        watch(nil)
         NotificationCenter.default.removeObserver(self)
         if QLPreviewPanel.sharedPreviewPanelExists(), let panel = QLPreviewPanel.shared(),
            panel.currentController as AnyObject? === self {

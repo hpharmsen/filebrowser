@@ -1,19 +1,5 @@
 import AppKit
 
-/// Selectors of the app's own menu commands; whoever implements one in the responder chain enables its item.
-@objc protocol MenuActions {
-    @objc optional func newWindow(_ sender: Any?)
-    @objc optional func showSettings(_ sender: Any?)
-    @objc optional func goBack(_ sender: Any?)
-    @objc optional func goForward(_ sender: Any?)
-    @objc optional func editPath(_ sender: Any?)
-    @objc optional func rename(_ sender: Any?)
-    @objc optional func duplicate(_ sender: Any?)
-    @objc optional func copyPath(_ sender: Any?)
-    @objc optional func moveToTrash(_ sender: Any?)
-    @objc optional func moveHere(_ sender: Any?)
-}
-
 /// The whole main menu, built in code because there is no nib (KTD20).
 enum MainMenu {
     static func make() -> NSMenu {
@@ -37,7 +23,7 @@ enum MainMenu {
         menu("Filebrowser", [
             item("About Filebrowser", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
-            item("Settings…", #selector(MenuActions.showSettings(_:)), ","),
+            item("Settings…", #selector(AppDelegate.showSettings(_:)), ","),
             .separator(),
             item("Hide Filebrowser", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -49,12 +35,12 @@ enum MainMenu {
 
     private static func fileMenu() -> NSMenu {
         menu("File", [
-            item("New Window", #selector(MenuActions.newWindow(_:)), "n"),
+            item("New Window", #selector(AppDelegate.newWindow(_:)), "n"),
             .separator(),
-            item("Rename", #selector(MenuActions.rename(_:)), String(UnicodeScalar(NSF2FunctionKey)!), []),
-            item("Duplicate", #selector(MenuActions.duplicate(_:)), "d"),
-            item("Copy Path", #selector(MenuActions.copyPath(_:)), "c", [.command, .option]),
-            item("Move to Trash", #selector(MenuActions.moveToTrash(_:)), "\u{8}"),
+            item("Rename", #selector(ItemActions.rename(_:) as (ItemActions) -> (Any?) -> Void), String(UnicodeScalar(NSF2FunctionKey)!), []),
+            item("Duplicate", #selector(ItemActions.duplicate(_:) as (ItemActions) -> (Any?) -> Void), "d"),
+            item("Copy Path", #selector(ItemActions.copyPath(_:) as (ItemActions) -> (Any?) -> Void), "c", [.command, .option]),
+            item("Move to Trash", #selector(ItemActions.moveToTrash(_:)), "\u{8}"),
             .separator(),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
         ])
@@ -68,17 +54,17 @@ enum MainMenu {
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
-            item("Move Item Here", #selector(MenuActions.moveHere(_:)), "v", [.command, .option]),
+            item("Move Item Here", #selector(TransferActions.moveHere(_:)), "v", [.command, .option]),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
         ])
     }
 
     private static func goMenu() -> NSMenu {
         menu("Go", [
-            item("Back", #selector(MenuActions.goBack(_:)), "["),
-            item("Forward", #selector(MenuActions.goForward(_:)), "]"),
+            item("Back", #selector(BrowserWindowController.goBack(_:)), "["),
+            item("Forward", #selector(BrowserWindowController.goForward(_:)), "]"),
             .separator(),
-            item("Go to Path…", #selector(MenuActions.editPath(_:)), "l"),
+            item("Go to Path…", #selector(BrowserWindowController.editPath(_:)), "l"),
         ])
     }
 

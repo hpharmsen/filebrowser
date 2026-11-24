@@ -34,6 +34,7 @@ if xcrun actool assets/AppIcon.icon --compile "$icon_tmp" --platform macosx --mi
 else
     echo "warning: actool could not compile assets/AppIcon.icon; using icon.icns only" >&2
 fi
+rm -r "$icon_tmp"
 
 codesign --force --sign "$identity" --identifier nl.harmsen.filebrowser "$app"
 echo "built $app ($version, $config) signed by $identity"

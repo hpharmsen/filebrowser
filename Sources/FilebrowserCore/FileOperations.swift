@@ -120,12 +120,7 @@ public enum FileOperations {
             }
             try run(ditto, ["-c", "-k", "--sequesterRsrc", staging.path, temp.path])
         }
-        while true {
-            let name = CopyNaming.archive(urls.map(\.lastPathComponent)) { exists(directory.appending(path: $0).path) }
-            let target = directory.appending(path: name)
-            if renamex_np(temp.path, target.path, UInt32(RENAME_EXCL)) == 0 { return target }
-            guard errno == EEXIST else { throw fail(errno, target.path) }
-        }
+        return try placeUnderFreeName(temp, in: directory) { CopyNaming.archive(urls.map(\.lastPathComponent), isTaken: $0) }
     }
 
     /// Runs a tool and throws unless it exits with status 0.
@@ -136,6 +131,22 @@ public enum FileOperations {
         do { try process.run() } catch { throw .underlying("\(tool): \(error.localizedDescription)") }
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw .underlying("\(tool) exited with status \(process.terminationStatus)") }
+    }
+
+    /// Renames without overwriting.
+    static func renameExclusive(_ from: URL, to: URL) throws(FileOperationError) {
+        guard renamex_np(from.path, to.path, UInt32(RENAME_EXCL)) == 0 else { throw fail(errno, to.path) }
+    }
+
+    /// Renames `item` into `directory` under the first free name, again when that name was taken meanwhile.
+    static func placeUnderFreeName(_ item: URL, in directory: URL, _ freeName: ((String) -> Bool) -> String) throws(FileOperationError) -> URL {
+        while true {
+            let url = directory.appending(path: freeName { exists(directory.appending(path: $0).path) })
+            do throws(FileOperationError) {
+                try renameExclusive(item, to: url)
+                return url
+            } catch .alreadyExists { continue }
+        }
     }
 
     /// Whether anything, a broken symlink included, sits at `path`.

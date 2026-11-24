@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/// Copies, moves and duplicates items with `copyfile(3)`, always via a temporary name (KTD8, R38, R43, R44).
+/// Copies, moves and duplicates items with `copyfile(3)` via a temporary name; a move on one volume is a rename (KTD8, R38, R43, R44).
 public struct CopyEngine: Sendable {
     /// The answer options of the conflict question (AS15).
     public enum Choice: Equatable, Sendable { case stop, skip, replace, keepBoth }
@@ -59,20 +59,18 @@ public struct CopyEngine: Sendable {
     public typealias Resolver = @Sendable (Conflict) async -> Answer
 
     let clone: Bool
-    let planner: TransferPlanner
+    let planner = TransferPlanner()
     let trasher: FileOperations.Trasher
     let hasTrash: @Sendable (URL) -> Bool
     let progress: @Sendable (Progress) -> Void
 
     public init(
         clone: Bool = true,
-        planner: TransferPlanner = TransferPlanner(),
         trasher: @escaping FileOperations.Trasher = FileOperations.systemTrash,
         hasTrash: @escaping @Sendable (URL) -> Bool = CopyEngine.systemHasTrash,
         progress: @escaping @Sendable (Progress) -> Void = { _ in }
     ) {
         self.clone = clone
-        self.planner = planner
         self.trasher = trasher
         self.hasTrash = hasTrash
         self.progress = progress
@@ -289,6 +287,7 @@ private struct Job {
 
     /// Copies `source` to the temporary `temp`; on failure records the problem or the cancel and returns false.
     mutating func copy(_ source: URL, to temp: URL, tree: [Entry], verify: Bool) -> Bool {
+        // An escaping closure cannot capture a mutating `self`; `report` only needs the engine, so a copy will do.
         let job = self
         let context = CopyContext(progress: progress) { job.report($0) }
         let callback: copyfile_callback_t = { what, stage, state, source, _, context in
@@ -323,13 +322,13 @@ private struct Job {
     func place(_ item: URL, as placement: Placement, target: URL) throws(FileOperationError) -> URL {
         switch placement {
         case .exact:
-            try rename(item, target)
+            try FileOperations.renameExclusive(item, to: target)
             return target
         case .replace:
             let existing = onDisk(target)
             if engine.hasTrash(destination) {
                 _ = try FileOperations.trash(existing, using: engine.trasher)
-                try rename(item, target)
+                try FileOperations.renameExclusive(item, to: target)
                 return target
             }
             // No trash: swap atomically, then the original, now under the item's name, goes for good.
@@ -338,14 +337,8 @@ private struct Job {
             return existing
         case .keepBoth, .duplicate:
             let name = target.lastPathComponent
-            let taken: (String) -> Bool = { FileOperations.exists(destination.appending(path: $0).path) }
-            while true {
-                let free = placement == .keepBoth ? CopyNaming.keepBoth(name, isTaken: taken) : CopyNaming.duplicate(name, isTaken: taken)
-                let url = destination.appending(path: free)
-                do throws(FileOperationError) {
-                    try rename(item, url)
-                    return url
-                } catch .alreadyExists { continue }
+            return try FileOperations.placeUnderFreeName(item, in: destination) {
+                placement == .keepBoth ? CopyNaming.keepBoth(name, isTaken: $0) : CopyNaming.duplicate(name, isTaken: $0)
             }
         }
     }
@@ -353,11 +346,6 @@ private struct Job {
     /// `url` with the name as stored on disk, which on a case-insensitive volume may differ in case.
     func onDisk(_ url: URL) -> URL {
         url.deletingLastPathComponent().appending(path: (try? url.resourceValues(forKeys: [.nameKey]).name) ?? url.lastPathComponent)
-    }
-
-    /// Renames without overwriting.
-    func rename(_ from: URL, _ to: URL) throws(FileOperationError) {
-        guard renamex_np(from.path, to.path, UInt32(RENAME_EXCL)) == 0 else { throw FileOperations.fail(errno, to.path) }
     }
 
     /// Removes a temporary item of this run.

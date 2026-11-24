@@ -128,6 +128,7 @@ public struct BrowserState: Sendable {
             focus = .filter
             return [.cancelListing]
         }
+        // Tab does nothing in any state; at most 64 keys wait, so a held key cannot pile up (KTD4).
         if key != .tab, queue.count < 64 { queue.append((key, repeated)) }
         return []
     }
@@ -265,8 +266,8 @@ public struct BrowserState: Sendable {
         let old = directory
         if let old {
             switch move {
-            case .back: _ = history.goBack(from: old)
-            case .forward: _ = history.goForward(from: old)
+            case .back: history.goBack(from: old)
+            case .forward: history.goForward(from: old)
             case .visit, .recover, .refresh: history.visit(from: old)
             }
         }
@@ -334,7 +335,8 @@ public struct BrowserState: Sendable {
         return visibleRows.firstIndex { wanted.contains(items[$0].name) }
     }
 
-    private func item(_ url: URL) -> FileItem? { items.first { $0.url == url } }
+    /// The listed item at `url`.
+    public func item(_ url: URL) -> FileItem? { items.first { $0.url == url } }
 
     private mutating func setFilter(_ text: String) {
         filter = text

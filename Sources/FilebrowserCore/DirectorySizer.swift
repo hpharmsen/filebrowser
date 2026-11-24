@@ -6,12 +6,6 @@ public struct DirectorySize: Sendable, Equatable {
     public var files = 0
     /// Whether an unreadable part was left out.
     public var skipped = false
-
-    public init(bytes: Int64 = 0, files: Int = 0, skipped: Bool = false) {
-        self.bytes = bytes
-        self.files = files
-        self.skipped = skipped
-    }
 }
 
 /// Adds up the logical size of everything below a directory, off the main actor (R34, AS22).
@@ -21,9 +15,9 @@ public enum DirectorySizer {
     public static func size(of url: URL, progress: @escaping @Sendable (DirectorySize) -> Void = { _ in }) async throws(CancellationError) -> DirectorySize {
         // Logical size (fileSize), as Finder's "size" shows it; allocated size would differ for clones and sparse files.
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
-        var total = DirectorySize(), skipped = false
+        var total = DirectorySize()
         let items = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys)) { _, _ in
-            skipped = true
+            total.skipped = true
             return true
         }
         let clock = ContinuousClock()
@@ -35,13 +29,11 @@ public enum DirectorySizer {
             total.bytes += Int64(values.fileSize ?? 0)
             total.files += 1
             if total.files % 1_000 == 0 || clock.now - reported >= .milliseconds(100) {
-                total.skipped = skipped
                 progress(total)
                 reported = clock.now
             }
         }
         if Task.isCancelled { throw CancellationError() }
-        total.skipped = skipped
         return total
     }
 }

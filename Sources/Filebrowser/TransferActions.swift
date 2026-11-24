@@ -14,7 +14,6 @@ final class TransferActions: NSObject, NSMenuItemValidation {
 
     /// Puts `urls` on the pasteboard as file URLs; the pasting side decides between copy and move (KTD10).
     func copy(_ urls: [URL]) {
-        guard !urls.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects(urls as [NSURL])
     }
@@ -27,7 +26,7 @@ final class TransferActions: NSObject, NSMenuItemValidation {
 
     /// Both need file URLs on the pasteboard and the list as first responder, so a text field keeps its keys (KTD20).
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        guard let controller, controller.window?.firstResponder is FileTableView,
+        guard let controller, controller.listHasFocus,
               controller.state.focus != .loading else { return false }
         return !Self.fileURLs(NSPasteboard.general).isEmpty
     }
@@ -38,7 +37,7 @@ final class TransferActions: NSObject, NSMenuItemValidation {
     func dragOperation(_ info: any NSDraggingInfo, into destination: URL) -> NSDragOperation {
         let decisions = TransferPlanner().plan(Self.fileURLs(info.draggingPasteboard), into: destination,
                                                request: Self.dragRequest).map(\.decision)
-        if decisions.contains(where: { $0 == .move || $0 == .moveAcrossVolumes }) { return .move }
+        if decisions.contains(where: \.isMove) { return .move }
         return decisions.contains { $0 == .copy || $0 == .duplicate } ? .copy : []
     }
 

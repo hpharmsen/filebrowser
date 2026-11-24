@@ -94,18 +94,10 @@ extension FileTableView: NSTextInputClient {
     private static func isControl(_ scalar: Unicode.Scalar) -> Bool {
         scalar.value < 0x20 || scalar.value == 0x7F || (0xF700...0xF8FF).contains(scalar.value)
     }
-
-    /// An extension cannot hold stored properties, so the route's state hangs on the table as an associated object.
-    private var keyRoute: KeyRoute {
-        if let route = objc_getAssociatedObject(self, &KeyRoute.handle) as? KeyRoute { return route }
-        let route = KeyRoute()
-        objc_setAssociatedObject(self, &KeyRoute.handle, route, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        return route
-    }
 }
 
-private final class KeyRoute {
-    static var handle = 0
+/// The state of the key route while one key is interpreted.
+final class KeyRoute {
     var marked = NSAttributedString()
     /// The repeat flag of the key being interpreted; a repeated key does not navigate (AS28).
     var repeated = false

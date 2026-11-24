@@ -3,12 +3,12 @@ import AppKit
 /// The list: reports keys, clicks and right-clicks to its window controller; the model owns the selection (KTD4).
 final class FileTableView: NSTableView {
     weak var controller: BrowserWindowController?
+    let keyRoute = KeyRoute()
 
     init(controller: BrowserWindowController) {
         self.controller = controller
         super.init(frame: .zero)
         allowsMultipleSelection = true
-        allowsEmptySelection = true
         allowsTypeSelect = false
         allowsColumnReordering = false
         usesAlternatingRowBackgroundColors = true

@@ -5,11 +5,6 @@ import Foundation
 public struct ItemIdentity: Hashable, Sendable {
     public let volume: UInt64
     public let file: UInt64
-
-    public init(volume: UInt64, file: UInt64) {
-        self.volume = volume
-        self.file = file
-    }
 }
 
 /// Decides per item whether a transfer copies, moves, skips or refuses it (R39, R42, AS14).
@@ -21,7 +16,11 @@ public struct TransferPlanner: Sendable {
     public enum Request: Equatable, Sendable { case copy, move, drag(option: Bool) }
 
     /// What happens to one item.
-    public enum Decision: Equatable, Sendable { case copy, duplicate, move, moveAcrossVolumes, skip, refuse }
+    public enum Decision: Equatable, Sendable {
+        case copy, duplicate, move, moveAcrossVolumes, skip, refuse
+
+        public var isMove: Bool { self == .move || self == .moveAcrossVolumes }
+    }
 
     /// One source with its decision.
     public struct Step: Equatable, Sendable {
@@ -39,6 +38,7 @@ public struct TransferPlanner: Sendable {
     public static let systemIdentify: Identify = { url, follow in
         var info = stat()
         guard (follow ? stat(url.path, &info) : lstat(url.path, &info)) == 0 else { return nil }
+        // `dev_t` is signed; a negative device number would trap in a plain conversion to UInt64.
         return ItemIdentity(volume: UInt64(UInt32(bitPattern: info.st_dev)), file: info.st_ino)
     }
 
