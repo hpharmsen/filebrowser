@@ -87,7 +87,7 @@ private func permissions(_ path: String) -> mode_t {
 
     static let shellCases: [(String, mode_t, Bool)] = [
         "+x", "-x", "u+x", "go-w", "a=r", "u+x,g-w", "=rw", "-w", "=", "+",
-        "u=rwx,go=", "o+X", "a+X", "u+x-w", "ug+rw,o-r", "g=rx",
+        "u=rwx,go=", "o+X", "a+X", "a-X", "=X", "u+x-w", "ug+rw,o-r", "g=rx", "+rwx", "u+rw,=r,o+x",
     ].flatMap { text in
         [0o644, 0o755, 0o600, 0o666, 0o000].map { (text, mode_t($0), false) }
             + [(text, mode_t(0o644), true), (text, mode_t(0o755), true)]

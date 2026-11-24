@@ -2,10 +2,14 @@ import Foundation
 import Testing
 @testable import FilebrowserCore
 
-@Suite struct PathCompleterTests {
+@Suite final class PathCompleterTests {
+    /// Keeps each temporary home alive until the test ends.
+    var homes: [TempDir] = []
+
     /// A temporary home with the given directories and files.
     func home(dirs: [String] = [], files: [String] = []) throws -> (TempDir, PathCompleter) {
         let tmp = try TempDir()
+        homes.append(tmp)
         for name in dirs { try tmp.dir(name) }
         for name in files { try tmp.file(name) }
         return (tmp, PathCompleter(home: tmp.url))
@@ -37,7 +41,7 @@ import Testing
     }
 
     @Test func bareTildeCompletesToHomeAndTildeSlashStays() throws {
-        let (_, pc) = try home(dirs: ["proj", "Pictures"])
+        let (_, pc) = try home(dirs: ["proj", "Music"])
         #expect(pc.complete("~") == "~/")
         #expect(pc.complete("~/") == "~/")
     }
