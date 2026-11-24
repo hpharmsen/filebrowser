@@ -12,10 +12,11 @@ final class EventRecorder: Sendable {
     var times: [ContinuousClock.Instant] { log.withLock { $0.map(\.1) } }
 }
 
-/// Starts a watcher on `url` and gives FSEvents a moment to settle.
+/// Starts a watcher on `url`; the pauses keep fixture events from before the start out of the stream.
 func startWatcher(
     _ url: URL, _ recorder: EventRecorder, interval: Duration = .seconds(0.5)
 ) async throws -> DirectoryWatcher {
+    try await Task.sleep(for: .seconds(0.5))
     let watcher = DirectoryWatcher(url: url, interval: interval) { recorder.record($0) }
     watcher.start()
     try await Task.sleep(for: .seconds(0.3))
@@ -69,17 +70,29 @@ func pause(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(
         let recorder = EventRecorder()
         let watcher = try await startWatcher(tmp.url, recorder)
         defer { watcher.stop() }
+        let begin = ContinuousClock.now
         for i in 0..<200 {
             try tmp.file("f\(i).txt")
-            try await pause(0.01)
+            try await Task.sleep(until: begin + .seconds(0.01 * Double(i + 1)))
         }
         let lastFile = ContinuousClock.now
         try await pause(1.5)
         let times = recorder.times
-        #expect((2...6).contains(times.count), "\(times.count) meldingen")
+        #expect((2...6).contains(times.count), "\(times.count) meldingen in \(lastFile - begin)")
         #expect(try #require(times.last) > lastFile)
         #expect(zip(times, times.dropFirst()).allSatisfy { $1 - $0 >= .seconds(0.45) })
         #expect(!recorder.events.contains(.gone))
+    }
+
+    @Test func createFileInDirectSubdirectoryGivesChange() async throws {
+        let tmp = try TempDir()
+        try tmp.dir("sub")
+        let recorder = EventRecorder()
+        let watcher = try await startWatcher(tmp.url, recorder)
+        defer { watcher.stop() }
+        try tmp.file("sub/x.txt")
+        try await pause(1.0)
+        #expect(recorder.events == [.changed])
     }
 
     @Test func changeTwoLevelsDeeperIsIgnored() async throws {
