@@ -64,7 +64,7 @@ final class FavoritesBarView: NSView {
     @objc private func open(_ sender: Any) {
         let tag = (sender as? NSMenuItem)?.tag ?? (sender as? NSControl)?.tag ?? -1
         guard urls.indices.contains(tag) else { return }
-        controller?.go(to: urls[tag])
+        controller?.send(.navigate(urls[tag]))
         controller?.focusList()
     }
 

@@ -353,6 +353,15 @@ private struct Window {
         #expect(w.state.focus == .filter)
     }
 
+    @Test func navigateToFurtherAncestorScrollsToOriginWithoutSelectingAS7() throws {
+        var w = try Window("/Users/hp/proj/src", ["main.swift"])
+        w.navigate("/Users")
+        try w.arrive(["hp/", "shared/"], in: "/Users")
+        #expect(w.effects == [.scrollTo(w.url("hp"))])
+        #expect(w.state.selection.isEmpty)
+        #expect(w.state.focus == .filter)
+    }
+
     // MARK: Escape
 
     @Test func escapeFilterFocusClearsFilter() throws {
@@ -800,6 +809,104 @@ private struct Window {
         #expect(w.listed == "/Users/hp")
         try w.arrive(["proj/"], in: "/Users/hp")
         #expect(w.directory == "/Users/hp")
+        #expect(w.hasMessage)
+    }
+
+    @Test func refreshesDuringListingGiveOneRelistingAfterwardsKTD7() throws {
+        var w = try Window("/Users/hp", home)
+        w.send(.refresh)
+        #expect(w.listed == "/Users/hp")
+        w.send(.refresh, .refresh)
+        #expect(w.effects.isEmpty)
+        try w.arrive(home, in: "/Users/hp")
+        #expect(w.effects == [.list(dir("/Users/hp"), sequence: w.sequence)])
+        try w.arrive(home, in: "/Users/hp")
+        #expect(w.effects.isEmpty)
+    }
+
+    @Test func refreshDuringLoadingRelistsNewDirectoryAfterwardsKTD7() throws {
+        var w = try Window("/Users/hp", home)
+        w.navigate("/Users/hp/proj")
+        w.send(.refresh)
+        #expect(w.effects.isEmpty)
+        try w.arrive(["src/"], in: "/Users/hp/proj")
+        #expect(w.listed == "/Users/hp/proj")
+        #expect(w.state.focus == .filter)
+    }
+
+    @Test func escapeDuringLoadingDropsQueuedRefreshKTD7() throws {
+        var w = try Window("/Users/hp", home)
+        w.navigate("/Users/hp/proj")
+        w.send(.refresh)
+        w.key(.escape)
+        w.send(.refresh)
+        #expect(w.listed == "/Users/hp")
+        try w.arrive(home, in: "/Users/hp")
+        #expect(w.effects.isEmpty)
+    }
+
+    // MARK: Navigate with selection
+
+    @Test func navigateWithSelectionSelectsItemAfterArrival() throws {
+        var w = try Window("/a", ["x"])
+        w.send(.navigate(dir("/Users/hp"), select: "plan.md"))
+        #expect(w.state.focus == .loading)
+        try w.arrive(home, in: "/Users/hp")
+        #expect(w.selected == ["plan.md"])
+        #expect(w.state.focus == .list)
+        #expect(w.effects == [.scrollTo(w.url("plan.md"))])
+    }
+
+    @Test func navigateToShownDirectoryRefreshesAndSelects() throws {
+        var w = try Window("/Users/hp", home)
+        w.type("p")
+        w.send(.navigate(dir("/Users/hp/"), select: "plan2.md"))
+        #expect(w.effects == [.list(dir("/Users/hp"), sequence: w.sequence)])
+        #expect(w.state.focus == .filter)
+        #expect(w.state.filter == "p")
+        try w.arrive(home + ["plan2.md"], in: "/Users/hp")
+        #expect(w.selected == ["plan2.md"])
+        #expect(w.state.focus == .list)
+        #expect(w.state.filter == "p")
+        #expect(w.effects == [.scrollTo(w.url("plan2.md"))])
+        #expect(w.state.history.back.isEmpty)
+    }
+
+    @Test func navigateWithSelectionSkipsItemHiddenByFilterAB5() throws {
+        var w = try Window("/Users/hp", home)
+        w.type("p")
+        w.send(.navigate(dir("/Users/hp"), select: "zzz.txt"))
+        try w.arrive(home + ["zzz.txt"], in: "/Users/hp")
+        #expect(w.selected.isEmpty)
+        #expect(w.state.focus == .filter)
+        #expect(!w.state.commandTargets.contains(w.url("zzz.txt")))
+        w.send(.navigate(dir("/Users/hp"), select: ".hidden"))
+        w.key(.escape)
+        try w.arrive(home + [".hidden"], in: "/Users/hp")
+        #expect(w.selected.isEmpty)
+        #expect(w.effects.isEmpty)
+    }
+
+    @Test func navigateToShownDirectoryDuringRefreshSelectsAfterQueuedRelisting() throws {
+        var w = try Window("/Users/hp", home)
+        w.send(.refresh)
+        w.send(.navigate(dir("/Users/hp"), select: "new.txt"))
+        #expect(w.effects.isEmpty)
+        try w.arrive(home, in: "/Users/hp")
+        #expect(w.effects == [.list(dir("/Users/hp"), sequence: w.sequence)])
+        #expect(w.selected.isEmpty)
+        try w.arrive(home + ["new.txt"], in: "/Users/hp")
+        #expect(w.selected == ["new.txt"])
+        #expect(w.effects == [.scrollTo(w.url("new.txt"))])
+    }
+
+    @Test func refreshOfVanishedDirectoryIntoUnreadableParentKeepsMessageAS13() throws {
+        var w = try Window("/Users/hp/proj/weg", ["a"])
+        w.send(.refresh)
+        w.send(.listingFailed(.notFound, sequence: w.sequence))
+        w.send(.listingFailed(.noPermission, sequence: w.sequence))
+        #expect(w.directory == "/Users/hp/proj")
+        #expect(w.state.emptyText == BrowserState.noPermissionText)
         #expect(w.hasMessage)
     }
 

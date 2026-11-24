@@ -44,7 +44,7 @@ final class ItemActions: NSObject, NSMenuItemValidation {
 
     /// Item commands follow `MenuModel` and are off unless the list has the focus, so a text field keeps its keys (KTD20).
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        guard let action = item.action.flatMap({ Self.mainMenu[$0] }) else { return true }
+        guard let action = item.action.flatMap({ Self.actions[$0] }) else { return true }
         guard let controller, controller.listHasFocus else { return false }
         return MenuModel.isEnabled(action, count: controller.state.commandTargets.count)
     }
@@ -70,7 +70,7 @@ final class ItemActions: NSObject, NSMenuItemValidation {
     }
 
     @objc func showPackageContents(_ sender: Any?) {
-        targets(sender).first.map { controller?.go(to: $0) }
+        targets(sender).first.map { controller?.send(.navigate($0)) }
     }
 
     @objc func eject(_ sender: Any?) {
@@ -104,7 +104,7 @@ final class ItemActions: NSObject, NSMenuItemValidation {
 
     @objc func createSymlink(_ sender: Any?) {
         guard let target = targets(sender).first, let window = controller?.window else { return }
-        let path = Self.path(target)
+        let path = target.standardizedFileURL.path
         let name = (target.lastPathComponent as NSString).length
         InputSheets.ask("Create a symlink to “\(target.lastPathComponent)” at:", initial: path,
                         selecting: NSRange(location: (path as NSString).length - name, length: name), in: window) { [weak self] text in
@@ -125,7 +125,7 @@ final class ItemActions: NSObject, NSMenuItemValidation {
         // `wezterm start` opens a window in the running GUI, or starts it.
         let process = Process()
         process.executableURL = URL(filePath: "/Applications/WezTerm.app/Contents/MacOS/wezterm")
-        process.arguments = ["start", "--cwd", Self.path(directory)]
+        process.arguments = ["start", "--cwd", directory.standardizedFileURL.path]
         do { try process.run() } catch { controller?.showMessage("WezTerm is not installed in /Applications.") }
     }
 
@@ -147,7 +147,7 @@ final class ItemActions: NSObject, NSMenuItemValidation {
 
     private func copyPath(_ urls: [URL]) {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(urls.map(Self.path).joined(separator: "\n"), forType: .string)
+        NSPasteboard.general.setString(urls.map(\.standardizedFileURL.path).joined(separator: "\n"), forType: .string)
     }
 
     /// A Finder-named copy next to each original, with progress and cancel in the operations panel (R38, KTD9).
@@ -199,7 +199,7 @@ final class ItemActions: NSObject, NSMenuItemValidation {
     // MARK: Helpers
 
     private func targets(_ sender: Any?) -> [URL] {
-        (sender as? NSMenuItem)?.representedObject as? [URL] ?? controller?.state.commandTargets ?? []
+        (sender as? NSMenuItem)?.representedObject as? [URL] ?? []
     }
 
     private func run(_ command: BrowserState.Command, _ sender: Any?) {
@@ -220,25 +220,19 @@ final class ItemActions: NSObject, NSMenuItemValidation {
     /// Relists the shown directory and selects `url` when it lives there, even if sorting moves it.
     private func reveal(_ url: URL) {
         guard let controller, let directory = controller.state.directory,
-              Self.path(url.deletingLastPathComponent()) == Self.path(directory) else { return }
-        controller.go(to: directory, select: url)
+              url.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path else { return }
+        controller.send(.navigate(directory, select: url.lastPathComponent))
     }
 
     @concurrent private static func zip(_ urls: [URL]) async -> Result<URL, FileOperationError> {
         do { return .success(try FileOperations.compress(urls)) } catch { return .failure(error) }
     }
 
-    /// The full path without a trailing slash.
-    private nonisolated static func path(_ url: URL) -> String {
-        let path = url.standardizedFileURL.path(percentEncoded: false)
-        return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
-    }
-
     private static func alreadyExists(_ name: String) -> String { "“\(name)” already exists." }
 
     /// The current permissions in octal, such as `644`.
     private static func mode(_ url: URL) -> String {
-        let mode = (try? FileManager.default.attributesOfItem(atPath: path(url)))?[.posixPermissions] as? Int
+        let mode = (try? FileManager.default.attributesOfItem(atPath: url.standardizedFileURL.path))?[.posixPermissions] as? Int
         return mode.map { String($0 & 0o7777, radix: 8) } ?? ""
     }
 
@@ -260,12 +254,8 @@ final class ItemActions: NSObject, NSMenuItemValidation {
         }
     }
 
-    private static let mainMenu: [Selector: MenuModel.Action] = [
-        #selector(rename(_:) as (ItemActions) -> (Any?) -> Void): .rename,
-        #selector(duplicate(_:) as (ItemActions) -> (Any?) -> Void): .duplicate,
-        #selector(copyPath(_:) as (ItemActions) -> (Any?) -> Void): .copyPath,
-        #selector(moveToTrash(_:)): .moveToTrash,
-    ]
+    /// The action behind each item selector; the main menu holds `rename:`, `duplicate:`, `copyPath:`, `moveToTrash:`.
+    private static let actions = Dictionary(uniqueKeysWithValues: ContextMenuBuilder.selectors.map { ($1, $0) })
 }
 
 /// Get directory size: a running count, then the total; closing the panel stops the count (R34).

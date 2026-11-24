@@ -34,16 +34,9 @@ enum MainMenu {
     }
 
     private static func fileMenu() -> NSMenu {
-        menu("File", [
-            item("New Window", #selector(AppDelegate.newWindow(_:)), "n"),
-            .separator(),
-            item("Rename", #selector(ItemActions.rename(_:) as (ItemActions) -> (Any?) -> Void), String(UnicodeScalar(NSF2FunctionKey)!), []),
-            item("Duplicate", #selector(ItemActions.duplicate(_:) as (ItemActions) -> (Any?) -> Void), "d"),
-            item("Copy Path", #selector(ItemActions.copyPath(_:) as (ItemActions) -> (Any?) -> Void), "c", [.command, .option]),
-            item("Move to Trash", #selector(ItemActions.moveToTrash(_:)), "\u{8}"),
-            .separator(),
-            item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
-        ])
+        menu("File", [item("New Window", #selector(AppDelegate.newWindow(_:)), "n"), .separator()]
+            + ContextMenuBuilder.shortcuts.map { ContextMenuBuilder.item($0.action) }
+            + [.separator(), item("Close Window", #selector(NSWindow.performClose(_:)), "w")])
     }
 
     private static func editMenu() -> NSMenu {

@@ -25,12 +25,6 @@ final class ChangeRecorder: @unchecked Sendable {
     }
 }
 
-/// Stand-in for the sort type from ItemSorter.
-private struct Order: Codable, Equatable {
-    var column: String
-    var ascending: Bool
-}
-
 @MainActor @Suite struct SettingsStoreTests {
     let home = URL(filePath: "/Users/hp", directoryHint: .isDirectory)
     let downloads = URL(filePath: "/Users/hp/Downloads", directoryHint: .isDirectory)
@@ -45,23 +39,23 @@ private struct Order: Codable, Equatable {
 
     @Test func sortOrderIsRememberedPerDirectory() {
         let s = store()
-        s.setSortOrder(Order(column: "modified", ascending: false), for: downloads)
-        #expect(s.sortOrder(for: downloads, as: Order.self) == Order(column: "modified", ascending: false))
-        #expect(s.sortOrder(for: home, as: Order.self) == nil)
+        s.setSortOrder(ItemSortOrder(column: .modified, ascending: false), for: downloads)
+        #expect(s.sortOrder(for: downloads) == ItemSortOrder(column: .modified, ascending: false))
+        #expect(s.sortOrder(for: home) == nil)
     }
 
     @Test func sortOrderKeyIsStandardizedPath() {
         let s = store()
-        s.setSortOrder(Order(column: "size", ascending: true), for: downloads)
+        s.setSortOrder(ItemSortOrder(column: .size, ascending: true), for: downloads)
         let sameDir = URL(filePath: "/Users/hp/Documents/../Downloads/")
-        #expect(s.sortOrder(for: sameDir, as: Order.self) == Order(column: "size", ascending: true))
+        #expect(s.sortOrder(for: sameDir) == ItemSortOrder(column: .size, ascending: true))
     }
 
     @Test func sortOrderCanBeOverwritten() {
         let s = store()
-        s.setSortOrder(Order(column: "modified", ascending: false), for: downloads)
-        s.setSortOrder(Order(column: "name", ascending: true), for: downloads)
-        #expect(s.sortOrder(for: downloads, as: Order.self) == Order(column: "name", ascending: true))
+        s.setSortOrder(ItemSortOrder(column: .modified, ascending: false), for: downloads)
+        s.setSortOrder(ItemSortOrder(column: .name, ascending: true), for: downloads)
+        #expect(s.sortOrder(for: downloads) == ItemSortOrder(column: .name, ascending: true))
     }
 
     // MARK: Favorites (R27, AS23)
@@ -96,12 +90,12 @@ private struct Order: Codable, Equatable {
         let s = store()
         s.addFavorite(docs)
         s.addFavorite(downloads)
-        s.setSortOrder(Order(column: "modified", ascending: false), for: downloads)
+        s.setSortOrder(ItemSortOrder(column: .modified, ascending: false), for: downloads)
         s.hotkey = Hotkey(keyCode: 11, modifiers: Hotkey.command | Hotkey.option)
 
         let fresh = store()
         #expect(fresh.favorites.map(\.path) == [docs.path, downloads.path])
-        #expect(fresh.sortOrder(for: downloads, as: Order.self) == Order(column: "modified", ascending: false))
+        #expect(fresh.sortOrder(for: downloads) == ItemSortOrder(column: .modified, ascending: false))
         #expect(fresh.hotkey == Hotkey(keyCode: 11, modifiers: 0x0100 | 0x0800))
     }
 
@@ -112,7 +106,7 @@ private struct Order: Codable, Equatable {
         let s = store(rec.center)
         s.addFavorite(home)
         s.removeFavorite(home)
-        s.setSortOrder(Order(column: "size", ascending: false), for: downloads)
+        s.setSortOrder(ItemSortOrder(column: .size, ascending: false), for: downloads)
         s.hotkey = Hotkey(keyCode: 1, modifiers: Hotkey.control)
         #expect(rec.changes == ["favorites", "favorites", "sortOrder", "hotkey"])
     }
@@ -123,8 +117,8 @@ private struct Order: Codable, Equatable {
         s.addFavorite(home)
         s.addFavorite(home)
         s.removeFavorite(docs)
-        s.setSortOrder(Order(column: "size", ascending: false), for: downloads)
-        s.setSortOrder(Order(column: "size", ascending: false), for: downloads)
+        s.setSortOrder(ItemSortOrder(column: .size, ascending: false), for: downloads)
+        s.setSortOrder(ItemSortOrder(column: .size, ascending: false), for: downloads)
         s.hotkey = s.hotkey
         #expect(rec.changes == ["favorites", "sortOrder"])
     }
@@ -153,7 +147,7 @@ private struct Order: Codable, Equatable {
         // Seed every key the store might use with junk of the wrong type, then with invalid JSON.
         let s0 = store()
         s0.addFavorite(home)
-        s0.setSortOrder(Order(column: "name", ascending: true), for: downloads)
+        s0.setSortOrder(ItemSortOrder(column: .name, ascending: true), for: downloads)
         s0.hotkey = Hotkey(keyCode: 9, modifiers: 0)
         let keys = d.persistentDomain(forName: storage.name)?.keys.map { $0 } ?? []
         #expect(!keys.isEmpty)
@@ -162,14 +156,8 @@ private struct Order: Codable, Equatable {
             for key in keys { d.set(junk, forKey: key) }
             let s = store()
             #expect(s.favorites.isEmpty)
-            #expect(s.sortOrder(for: downloads, as: Order.self) == nil)
+            #expect(s.sortOrder(for: downloads) == nil)
             #expect(s.hotkey == .standard)
         }
-    }
-
-    @Test func storedSortOrderOfOtherTypeGivesNil() {
-        let s = store()
-        s.setSortOrder("not an order", for: downloads)
-        #expect(s.sortOrder(for: downloads, as: Order.self) == nil)
     }
 }

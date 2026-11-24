@@ -129,5 +129,35 @@ Alle 26 SAFE-findings: `applied`. Geen reverts. Netto 21 files, 126 regels erbij
 3. Import-smoke: valt samen met de volledige build van beide modules.
 4. Entrypoint-smoke: `scripts/build_app.sh debug` bouwt en signeert de bundel; de app draait na 4 seconden nog (pid 47958), daarna afgesloten. Geen achtergebleven `mktemp`-map.
 
+## Applied-log (LIKELY-ronde)
+
+Twaalf findings kregen "fixen", allemaal `applied`. Kernfixes eerst met een rode test (volgorde K-B1, A10.2, A10.3, A10.1, omdat A10.3 de wachtrij van A10.2 nodig heeft).
+
+| Finding | Status | Wat er gebeurde |
+|---|---|---|
+| K-B1 | applied | melding blijft staan bij onleesbare ouder; test `refreshOfVanishedDirectoryIntoUnreadableParentKeepsMessageAS13` |
+| A10.2 + A-B4 | applied | wachtende refresh in `BrowserState`, Escape wist hem; `refreshWaiting` uit de schil; drie tests |
+| A10.3 + A-B5 | applied | `Input.navigate(URL, select:)`; selecteert alleen een zichtbaar item; vier tests |
+| A10.1 | applied | `complete()` scrolt naar de oorsprong bij elke voorouder; `child(of:)`, `afterArrival`, `applyAfterArrival` weg |
+| A2.5 (a) + A-B1 | applied | slepen leest via `controller.item(row)` uit `shown` |
+| A2.2 | applied | `ItemActions.actions` is de inverse van `ContextMenuBuilder.selectors`; `rename:`, `duplicate:`, `copyPath:`, `moveToTrash:` valideren als voorheen |
+| A2.3 | applied | één `ContextMenuBuilder.shortcuts`-tabel voor beide menu's |
+| K3.3 | applied | sortering concreet op `ItemSortOrder`; test `storedSortOrderOfOtherTypeGivesNil` weg |
+| A6.2 | applied | `standardizedFileURL.path` op vijf plekken, helper weg |
+| A7.2, A4.2, A5.2 | applied | Logger inline, fallback weg, dubbele cancel weg |
+
+**Gedragswijzigingen om te weten:** Go to Path naar een verborgen bestand (`~/.zshrc`) opent `~` zonder selectie, omdat het lege filter dotfiles verbergt. Na rename naar een naam die het filter verbergt, kan de AS12-regel een zichtbare buur selecteren.
+
+**Gate** (baseline 262 groen):
+1. `swift build` na `touch` van alle bronnen: 0 regels met `warning:` of `error:`.
+2. `swift test`: `Test run with 270 tests in 17 suites passed after 29.993 seconds.` (262 + 9 nieuw − 1 verwijderd)
+3. Import-smoke: volledige build van beide modules.
+4. Entrypoint-smoke: bundel gebouwd en gesigneerd, app draaide na 5 seconden nog.
+
+## Besloten: blijft
+- **K2.2**: identiteitscheck in `publish.sh` blijft, zodat publish faalt vóór de tests.
+
 ## Nog te doen
-Wordt na de interactieve ronde bijgewerkt.
+- **A-B2** (was RISKY, HP: repareren): `fb` met een symlink naar een map moet de gelinkte map openen.
+- **A-B3** (was RISKY, HP: repareren): een gedropte symlink naar een map wordt favoriet als de gelinkte map.
+- **A-B6** (docs): `architecture.md:74` over `gone` rechtzetten.

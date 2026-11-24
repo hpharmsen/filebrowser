@@ -54,12 +54,12 @@ public struct Hotkey: Codable, Equatable, Sendable {
     }
 
     /// The stored sort order for `directory`, or nil when none (or an unreadable one) is stored.
-    public func sortOrder<T: Codable>(for directory: URL, as type: T.Type) -> T? {
-        sortOrders[Self.key(directory)].flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    public func sortOrder(for directory: URL) -> ItemSortOrder? {
+        sortOrders[Self.key(directory)].flatMap { try? JSONDecoder().decode(ItemSortOrder.self, from: $0) }
     }
 
     /// Stores the sort order for `directory`.
-    public func setSortOrder<T: Codable>(_ order: T, for directory: URL) {
+    public func setSortOrder(_ order: ItemSortOrder, for directory: URL) {
         var orders = sortOrders
         orders[Self.key(directory)] = Self.encode(order)
         store(orders, Keys.sortOrders, .sortOrder)

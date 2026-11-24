@@ -20,7 +20,9 @@ final class GlobalHotkey {
             MainActor.assumeIsolated { GlobalHotkey.shared?.pressed() }
             return noErr
         }, 1, &type, nil, nil)
-        if !register(settings.hotkey) { Logger.hotkey.error("could not register the stored hotkey") }
+        if !register(settings.hotkey) {
+            Logger(subsystem: "nl.harmsen.filebrowser", category: "hotkey").error("could not register the stored hotkey")
+        }
     }
 
     /// Registers `hotkey` and stores it; false when macOS uses or refuses it, and then the old one stays.
@@ -61,8 +63,4 @@ final class GlobalHotkey {
         configuration.activates = true
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
     }
-}
-
-extension Logger {
-    static let hotkey = Logger(subsystem: "nl.harmsen.filebrowser", category: "hotkey")
 }

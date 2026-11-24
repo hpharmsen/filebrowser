@@ -18,7 +18,7 @@ public struct BrowserState: Sendable {
         case sortBy(ItemSortOrder.Column)
         case itemsArrived([FileItem], order: ItemSortOrder, sequence: Int)
         case listingFailed(ListingError, sequence: Int)
-        case navigate(URL)
+        case navigate(URL, select: String? = nil)
         /// The directory changed outside the app (R13).
         case refresh
     }
@@ -50,9 +50,12 @@ public struct BrowserState: Sendable {
 
     /// How a pending listing changes the window; only `refresh` keeps filter, focus and selection.
     private enum Move: Sendable { case visit, back, forward, refresh, recover }
-    private var pending: (url: URL, sequence: Int, move: Move)?
+    /// `select` names the item to select once the listing arrives.
+    private var pending: (url: URL, sequence: Int, move: Move, select: String?)?
     private var sequence = 0
     private var queue: [(key: Key, repeated: Bool)] = []
+    private var refreshQueued = false
+    private var queuedSelect: String?
     private var denied = false
     private var typeBuffer = ""
     private var lastTypeSelect: ContinuousClock.Instant?
@@ -101,20 +104,26 @@ public struct BrowserState: Sendable {
             sortOrder = sortOrder.toggled(column)
             return [.saveSortOrder(sortOrder, for: directory)] + start(directory, .refresh)
         case .refresh:
-            guard focus != .loading, let directory else { return [] }
-            return start(directory, .refresh)
-        case let .navigate(url):
-            return start(URL(filePath: url.path(percentEncoded: false), directoryHint: .isDirectory), .visit)
+            return refresh(select: nil)
+        case let .navigate(url, name):
+            let target = URL(filePath: url.path(percentEncoded: false), directoryHint: .isDirectory)
+            guard focus != .loading, target.standardizedFileURL.path == directory?.standardizedFileURL.path else {
+                return start(target, .visit, select: name)
+            }
+            return refresh(select: name)
         case let .itemsArrived(items, order, sequence):
             guard let p = pending, p.sequence == sequence else { return [] }
             pending = nil
             sortOrder = order
             denied = false
-            return p.move == .refresh ? refreshed(items) : complete(p.url, p.move, items, now)
+            let effects = p.move == .refresh
+                ? refreshed(items) + reveal(p.select)
+                : complete(p.url, p.move, items, now, select: p.select)
+            return effects + queuedRefresh()
         case let .listingFailed(error, sequence):
             guard let p = pending, p.sequence == sequence else { return [] }
             pending = nil
-            return failed(error, p.url, p.move, now)
+            return failed(error, p.url, p.move, now) + queuedRefresh()
         }
     }
 
@@ -125,6 +134,8 @@ public struct BrowserState: Sendable {
         if key == .escape {
             pending = nil
             queue = []
+            refreshQueued = false
+            queuedSelect = nil
             focus = .filter
             return [.cancelListing]
         }
@@ -248,21 +259,41 @@ public struct BrowserState: Sendable {
     // MARK: Listings
 
     /// Requests a listing; every move except refresh enters Loading with an empty filter (AS7).
-    private mutating func start(_ url: URL, _ move: Move) -> [Effect] {
+    private mutating func start(_ url: URL, _ move: Move, select: String? = nil) -> [Effect] {
         let cancel: [Effect] = pending == nil ? [] : [.cancelListing]
         sequence += 1
-        pending = (url, sequence, move)
+        pending = (url, sequence, move, select)
         if move != .refresh {
             focus = .loading
             selection = []
             queue = []
+            queuedSelect = nil
             setFilter("")
         }
         return cancel + [.list(url, sequence: sequence)]
     }
 
+    /// Relists the shown directory in place; during a listing one relisting follows it instead (KTD7).
+    private mutating func refresh(select name: String?) -> [Effect] {
+        guard pending == nil else {
+            refreshQueued = true
+            if let name { queuedSelect = name }
+            return []
+        }
+        return directory.map { start($0, .refresh, select: name) } ?? []
+    }
+
+    /// The one relisting owed to refreshes during the last listing, unless another listing already runs (KTD7).
+    private mutating func queuedRefresh() -> [Effect] {
+        guard refreshQueued, pending == nil else { return [] }
+        refreshQueued = false
+        defer { queuedSelect = nil }
+        return refresh(select: queuedSelect)
+    }
+
     /// Finishes a navigation, then replays the keys typed while loading.
-    private mutating func complete(_ url: URL, _ move: Move, _ items: [FileItem], _ now: ContinuousClock.Instant) -> [Effect] {
+    private mutating func complete(_ url: URL, _ move: Move, _ items: [FileItem], _ now: ContinuousClock.Instant,
+                                   select: String? = nil) -> [Effect] {
         let old = directory
         if let old {
             switch move {
@@ -276,13 +307,15 @@ public struct BrowserState: Sendable {
         focus = .filter
         setFilter("")
         var effects: [Effect] = []
-        if let old {
-            if move == .recover { effects.append(.message("\(old.lastPathComponent) no longer exists")) }
+        if let old, move == .recover { effects.append(.message("\(old.lastPathComponent) no longer exists")) }
+        if let select {
+            effects += reveal(select)
+        } else if let old {
             // Going up or back brings the directory HP came from into view (AS7).
-            if move == .back || url == old.deletingLastPathComponent(),
-               let origin = items.first(where: { $0.name == old.lastPathComponent }) {
-                effects.append(.scrollTo(origin.url))
-            }
+            let up = url.standardizedFileURL.pathComponents, down = old.standardizedFileURL.pathComponents
+            let name = down.count > up.count && down.starts(with: up) ? down[up.count]
+                : move == .back ? old.lastPathComponent : nil
+            if let origin = items.first(where: { $0.name == name }) { effects.append(.scrollTo(origin.url)) }
         }
         let queued = queue
         queue = []
@@ -309,9 +342,9 @@ public struct BrowserState: Sendable {
         switch error {
         case .noPermission:
             queue = []
-            if move == .refresh { items = []; setFilter(filter); selection = [] } else { _ = complete(url, move, [], now) }
             denied = true
-            return []
+            if move == .refresh { items = []; setFilter(filter); selection = []; return [] }
+            return complete(url, move, [], now)
         case .notFound, .notADirectory:
             if move == .refresh || move == .recover, url.path != "/" {
                 return start(url.deletingLastPathComponent(), .recover)
@@ -325,6 +358,14 @@ public struct BrowserState: Sendable {
     }
 
     // MARK: Helpers
+
+    /// Selects and reveals `name` only when the filter shows it, so a hidden item never becomes a command target.
+    private mutating func reveal(_ name: String?) -> [Effect] {
+        guard let name, let row = visibleRows.first(where: { items[$0].name == name }) else { return [] }
+        selection = [items[row].url]
+        focus = .list
+        return [.scrollTo(items[row].url)]
+    }
 
     /// Names within one directory are unique, and hashing them is about four times cheaper than hashing URLs (KTD21).
     private var selectedNames: Set<String> { Set(selection.map(\.lastPathComponent)) }

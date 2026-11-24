@@ -27,11 +27,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
     private var renameField: NSTextField?
     private var renaming: URL?
     private var listing: (task: Task<Void, Never>, sequence: Int)?
-    private var refreshWaiting = false
     private var watcher: DirectoryWatcher?
     private var watched: URL?
-    /// Item to select or scroll to once `directory` has arrived.
-    private var afterArrival: (directory: URL, name: String, select: Bool)?
     private var scrollTarget: String?
     private var messageTask: Task<Void, Never>?
     private var loadingTask: Task<Void, Never>?
@@ -61,7 +58,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
         NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged(_:)),
                                                name: SettingsStore.didChange, object: settings)
         favoritesBar.show(settings.favorites)
-        go(to: directory)
+        send(.navigate(directory))
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -71,32 +68,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
     /// The single input point for mouse, column headers and keys (KTD4).
     func send(_ input: BrowserState.Input) {
         if case .key = input { hideMessage() }
-        // At most one listing per window; changes during a listing give one relisting afterwards (KTD7).
-        if case .refresh = input, listing != nil {
-            refreshWaiting = true
-            return
-        }
         perform(state.handle(input))
-        if case .itemsArrived = input { applyAfterArrival() }
         let arrived = switch input {
         case .itemsArrived, .listingFailed: true
         default: false
         }
         render(reload: arrived)
-    }
-
-    /// Navigates to `url`, then selects `item` in it if given; the current directory is relisted instead.
-    func go(to url: URL, select item: URL? = nil) {
-        let target = URL(filePath: url.path(percentEncoded: false), directoryHint: .isDirectory)
-        if let item {
-            afterArrival = (target, item.lastPathComponent, true)
-        } else if let current = state.directory, let child = Self.child(of: target, toward: current) {
-            afterArrival = (target, child, false)
-        } else {
-            afterArrival = nil
-        }
-        let same = target.standardizedFileURL.path == state.directory?.standardizedFileURL.path && state.focus != .loading
-        send(same ? .refresh : .navigate(target))
     }
 
     /// Whether the list is first responder, so item commands leave a text field's keys alone (KTD20).
@@ -174,9 +151,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
 
     /// The watcher starts before the listing; the sort order is read per directory (KTD7, R9).
     private func startListing(_ url: URL, _ sequence: Int) {
-        cancelListing()
         watch(url)
-        let order = settings.sortOrder(for: url, as: ItemSortOrder.self) ?? ItemSortOrder()
+        let order = settings.sortOrder(for: url) ?? ItemSortOrder()
         let task = Task { [weak self] in
             let input: BrowserState.Input
             do throws(ListingError) {
@@ -199,10 +175,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
         guard listing?.sequence == sequence else { return }
         listing = nil
         send(input)
-        if refreshWaiting {
-            refreshWaiting = false
-            send(.refresh)
-        }
     }
 
     /// Shows a loading message after 150 ms in Loading (KTD21).
@@ -234,21 +206,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
         // An event queued before the watcher moved belongs to a directory that is no longer shown.
         guard url == watched else { return }
         send(.refresh)
-    }
-
-    private func applyAfterArrival() {
-        guard let pending = afterArrival, state.focus != .loading,
-              state.directory?.standardizedFileURL.path == pending.directory.standardizedFileURL.path else { return }
-        afterArrival = nil
-        guard let item = state.items.first(where: { $0.name == pending.name }) else { return }
-        if pending.select { _ = state.handle(.userSelected([item.url])) }
-        scrollTarget = item.name
-    }
-
-    /// The component of `current` directly below `ancestor`, so going up reveals where HP came from (AS7).
-    private static func child(of ancestor: URL, toward current: URL) -> String? {
-        let up = ancestor.standardizedFileURL.pathComponents, down = current.standardizedFileURL.pathComponents
-        return down.count > up.count && down.starts(with: up) ? down[up.count] : nil
     }
 
     // MARK: Rendering
@@ -291,7 +248,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
         return IndexSet(shown.rows.indices.filter { names.contains(item($0).name) })
     }
 
-    private func item(_ row: Int) -> FileItem { shown.items[shown.rows[row]] }
+    /// The item in table row `row`.
+    func item(_ row: Int) -> FileItem { shown.items[shown.rows[row]] }
 
     private func row(named name: String) -> Int? { shown.rows.indices.first { item($0).name == name } }
 

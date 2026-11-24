@@ -13,15 +13,12 @@ enum ContextMenuBuilder {
         menu.autoenablesItems = false
         for entry in MenuModel.entries(for: kind, at: targets[0], selectionCount: urls.count) {
             if separatedBefore.contains(entry.action), menu.numberOfItems > 0 { menu.addItem(.separator()) }
-            let item = menu.addItem(withTitle: title(entry.action, targets[0]), action: selectors[entry.action],
-                                    keyEquivalent: "")
+            let item = Self.item(entry.action)
+            if entry.action == .eject { item.title = "Eject “\(targets[0].lastPathComponent)”" }
             item.target = controller.itemActions
             item.representedObject = targets
             item.isEnabled = entry.isEnabled
-            if let (key, modifiers) = shortcuts[entry.action] {
-                item.keyEquivalent = key
-                item.keyEquivalentModifierMask = modifiers
-            }
+            menu.addItem(item)
             if entry.action == .openWith { item.submenu = openWithMenu(targets[0], controller.itemActions) }
         }
         return menu
@@ -46,8 +43,14 @@ enum ContextMenuBuilder {
         return menu
     }
 
-    private static func title(_ action: MenuModel.Action, _ url: URL) -> String {
-        action == .eject ? "Eject “\(url.lastPathComponent)”" : titles[action] ?? ""
+    /// An item for `action` with its title and key equivalent, for both menus.
+    static func item(_ action: MenuModel.Action) -> NSMenuItem {
+        let item = NSMenuItem(title: titles[action] ?? "", action: selectors[action], keyEquivalent: "")
+        if let shortcut = shortcuts.first(where: { $0.action == action }) {
+            item.keyEquivalent = shortcut.key
+            item.keyEquivalentModifierMask = shortcut.modifiers
+        }
+        return item
     }
 
     /// Groups as in Finder.
@@ -63,7 +66,8 @@ enum ContextMenuBuilder {
         .addToFavorites: "Add to Favorites", .moveToTrash: "Move to Trash",
     ]
 
-    private static let selectors: [MenuModel.Action: Selector] = [
+    /// Also validates the main menu's item actions (`ItemActions.actions`).
+    static let selectors: [MenuModel.Action: Selector] = [
         .openInPreview: #selector(ItemActions.openInPreview(_:)),
         .showPackageContents: #selector(ItemActions.showPackageContents(_:)),
         .eject: #selector(ItemActions.eject(_:)),
@@ -82,11 +86,11 @@ enum ContextMenuBuilder {
         .moveToTrash: #selector(ItemActions.moveToTrash(_:)),
     ]
 
-    /// Shown only; the main menu owns the key equivalents.
-    private static let shortcuts: [MenuModel.Action: (String, NSEvent.ModifierFlags)] = [
-        .rename: (String(UnicodeScalar(NSF2FunctionKey)!), []),
-        .duplicate: ("d", .command),
-        .copyPath: ("c", [.command, .option]),
-        .moveToTrash: ("\u{8}", .command),
+    /// The main menu's item actions in order; the context menu only shows their key equivalents.
+    static let shortcuts: [(action: MenuModel.Action, key: String, modifiers: NSEvent.ModifierFlags)] = [
+        (.rename, String(UnicodeScalar(NSF2FunctionKey)!), []),
+        (.duplicate, "d", .command),
+        (.copyPath, "c", [.command, .option]),
+        (.moveToTrash, "\u{8}", .command),
     ]
 }

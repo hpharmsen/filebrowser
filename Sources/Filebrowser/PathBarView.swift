@@ -93,9 +93,9 @@ final class PathBarView: NSView, NSTextFieldDelegate {
         }
         endEditing(refocus: true)
         if isDirectory.boolValue {
-            controller?.go(to: url)
+            controller?.send(.navigate(url))
         } else {
-            controller?.go(to: url.deletingLastPathComponent(), select: url)
+            controller?.send(.navigate(url.deletingLastPathComponent(), select: url.lastPathComponent))
         }
     }
 
@@ -131,7 +131,7 @@ final class PathBarView: NSView, NSTextFieldDelegate {
 
     @objc private func componentClicked(_ sender: PathButton) {
         guard let url = sender.url else { return }
-        controller?.go(to: url)
+        controller?.send(.navigate(url))
     }
 }
 

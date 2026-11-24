@@ -39,8 +39,8 @@ extension FileTableView {
         return controller?.state.directory.map { ($0, false) }
     }
 
+    /// The row as the table shows it, which may lag the state while a name cell is open (AS12).
     private func item(at row: Int) -> FileItem? {
-        guard let state = controller?.state, state.visibleRows.indices.contains(row) else { return nil }
-        return state.items[state.visibleRows[row]]
+        (0..<numberOfRows).contains(row) ? controller?.item(row) : nil
     }
 }
