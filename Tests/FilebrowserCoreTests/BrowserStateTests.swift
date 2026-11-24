@@ -735,15 +735,27 @@ private struct Window {
         let day = { (n: Double) in Date(timeIntervalSince1970: n * 86_400) }
         let list = try items(["src/", "a.txt", "b.txt", "c.txt"], in: "/x", modified: [day(1), day(3), day(1), day(2)])
         var w = Window("/x", items: list)
+        w.type("t")
         w.select("a.txt")
-        w.send(.sortBy(.modified))
-        #expect(w.effects == [.saveSortOrder(ItemSortOrder(column: .modified, ascending: true), for: dir("/x"))])
-        w.send(.sortBy(.modified))
+        /// Clicks a column header and delivers the relisting the shell sorted on its background task.
+        func sort(_ column: ItemSortOrder.Column) {
+            let order = w.state.sortOrder.toggled(column)
+            w.send(.sortBy(column))
+            #expect(w.effects == [.saveSortOrder(order, for: dir("/x")), .list(dir("/x"), sequence: w.sequence)])
+            #expect(w.state.focus == .list)
+            w.arrive(ItemSorter.sorted(list, by: order), order: order)
+        }
+        sort(.modified)
+        sort(.modified)
         #expect(w.state.sortOrder == ItemSortOrder(column: .modified, ascending: false))
-        #expect(w.visible == ["src", "a.txt", "c.txt", "b.txt"])
+        #expect(w.visible == ["a.txt", "c.txt", "b.txt"])
         #expect(w.selected == ["a.txt"])
-        w.send(.sortBy(.name))
-        #expect(w.visible == ["src", "a.txt", "b.txt", "c.txt"])
+        #expect(w.state.filter == "t")
+        #expect(w.state.focus == .list)
+        #expect(w.state.history.back.isEmpty)
+        sort(.name)
+        #expect(w.visible == ["a.txt", "b.txt", "c.txt"])
+        #expect(w.selected == ["a.txt"])
     }
 
     @Test func sortOrderComesWithListing() throws {
@@ -775,7 +787,7 @@ private struct Window {
         w.select("proj")
         w.send(.refresh)
         try w.arrive(["Desktop/", "Pictures/", "Public/", "plan.md"], in: "/Users/hp")
-        #expect(w.selected == ["plan.md"])
+        #expect(w.selected == ["Public"])
         #expect(w.state.focus == .list)
     }
 
