@@ -18,7 +18,7 @@ bin=$(swift build -c "$config" --show-bin-path)
 
 app=.build/Filebrowser.app
 # Replace the bundle as a whole, never merge into an old one (KTD6).
-[[ -e $app ]] && trash "$app"
+[[ -e $app ]] && rm -r "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Filebrowser" "$app/Contents/MacOS/Filebrowser"
 sed "s/__VERSION__/$version/g" Resources/Info.plist > "$app/Contents/Info.plist"
