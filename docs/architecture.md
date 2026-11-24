@@ -78,6 +78,22 @@ Sorteren gebeurt nooit in `BrowserState`: een klik op een kolomkop geeft `saveSo
 | Operaties | `OperationCenter` draait `CopyEngine`; voortgang via een `Mutex` die het paneel elke 0,1 s leest, conflictvragen als async callback naar het paneel. Windows zien de uitkomst via hun watcher. |
 | Sneltoets | `GlobalHotkey` leest en schrijft `SettingsStore.hotkey`, alleen na een gelukte registratie |
 
+## Standaard bestandsweergave
+
+Gemeten op macOS 27.2.1 met een gesigneerde proefbundel (plan `docs/plans/2026-11-24-002-feature-standaard-bestandsweergave-plan.md`).
+
+**Mappen openen kan niet.** De standaard-handler voor `public.folder` is niet om te zetten. `NSWorkspace.setDefaultApplication(at:toOpenContentType:)` geeft `-50 paramErr`, vanuit een CLI en vanuit de gebundelde app zelf, ook met Finder als doel. `setDefaultApplication(at:toOpenContentTypeOfFileAt:)` met een map geeft `-10815`, en de uitgefaseerde `LSSetDefaultRoleHandlerForContentType` ook `-50`. Dezelfde API werkt wel voor `public.plain-text`. Een bundel in een tijdelijke map (`/private/tmp`) krijgt bovendien de vlag `launch-disabled in-temp-dir` en telt nooit als handler. `open ~/proj` blijft dus bij Finder, en Filebrowser declareert geen documenttype.
+
+**Tonen werkt via `NSFileViewer`.** Staat de globale default `NSFileViewer` op een bundle-ID, dan stuurt `NSWorkspace` "Show in Finder" naar die app:
+
+- Het verzoek is een gewone `odoc` met een bookmark per item en komt binnen via `application(_:open:)`. Alle items zitten in één aanroep.
+- Bij een koude start komt het vóór `applicationDidFinishLaunching`, net als `open -a`.
+- `activateFileViewerSelectingURLs:`, `open -R`, Dia en VS Code volgen de instelling. Apps lezen de waarde bij hun start: een app die al draait gaat nog naar Finder tot hij herstart.
+- Een documenttype is niet nodig.
+- Een getoonde map en een met `open -a` geopende map geven exact hetzelfde event; openen en tonen zijn niet te onderscheiden.
+
+**Noodroute.** Start Filebrowser niet terwijl hij de weergave is, dan zet `defaults delete -g NSFileViewer` Finder terug, zonder uitloggen. Apps die al draaien volgen na een herstart.
+
 ## Stand
 
 Alle units (U1 tot en met U19) zijn gebouwd. De kern is gedekt door Swift Testing; de schil is alleen in de draaiende app te controleren. De acceptatie staat in `docs/acceptance.md`.
