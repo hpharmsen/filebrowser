@@ -36,12 +36,14 @@ SwiftPM kent geen app-product. `scripts/build_app.sh <debug|release>` bouwt de e
 | `CopyEngine` | Kopiëren en verplaatsen met `copyfile(3)`, altijd via een tijdelijke naam en een exclusieve rename. Conflictvraag, voortgang en annuleren. |
 | `DirectoryWatcher` | FSEvents op de getoonde map, kinderen en kleinkinderen, met hooguit één melding per 0,5 s. |
 | `SettingsStore` | Favorieten, sortering per map en sneltoets in `UserDefaults`, met één notificatie per wijziging. Gebonden aan de main actor. |
+| `FileViewerRequest` | Zet de URL's van `application(_:open:)` om naar windows: een map opent zichzelf, een file of pakket opent zijn map met het item geselecteerd, één window per map. |
+| `FileViewerSetting` | Leest en schrijft de globale default `NSFileViewer` met CFPreferences; uitzetten laat de waarde van een andere app staan. |
 
 ## Schil
 
 | Bestand | Verantwoordelijkheid |
 |---|---|
-| `AppDelegate` | Levenscyclus, alle windows, `SettingsStore`, `GlobalHotkey` en `OperationCenter`. `application(_:open:)` opent per map een window (`open -a`, `fb`), bij een koude start vóór `applicationDidFinishLaunching`. Afsluiten tijdens een operatie vraagt eerst. |
+| `AppDelegate` | Levenscyclus, alle windows, `SettingsStore`, `GlobalHotkey` en `OperationCenter`. `application(_:open:)` krijgt `open -a`, `fb` en Show in Finder (via `NSFileViewer`) binnen, bij een koude start vóór `applicationDidFinishLaunching`, en opent de windows die `FileViewerRequest` bepaalt. Afsluiten tijdens een operatie vraagt eerst. |
 | `MainMenu` | Het hoofdmenu in code, met de standaardselectors voor kopiëren, plakken en alles selecteren. |
 | `BrowserWindowController` | Eén window: voert invoer naar `BrowserState`, voert effecten uit, rendert, lijst en kijkt mee. Biedt `ItemActions` en `TransferActions` aan als extra doelen in de responder chain. |
 | `FileTableView` (+`Keyboard`, +`DragDrop`) | De lijst: de toetsroute via de tekstinvoer van AppKit, rijen slepen als file-URL en drops op een directory-rij of het lege vlak. |
@@ -52,7 +54,7 @@ SwiftPM kent geen app-product. `scripts/build_app.sh <debug|release>` bouwt de e
 | `TransferActions` | Cmd+C, Cmd+V en Cmd+Option+V met file-URL's op het klembord, en de droplogica voor lijst, padbalk en favorietenbalk (`TransferPlanner` beslist). |
 | `OperationCenter`, `OperationPanelController` | Elke kopie of verplaatsing loopt op `CopyEngine` onder de app, niet onder een window. Het paneel verschijnt na 1 seconde of direct bij een vraag, toont per operatie voortgang en Annuleren, de conflictvraag en aan het eind de mislukte items. |
 | `GlobalHotkey` | Systeembrede sneltoets met Carbon `RegisterEventHotKey`, zonder Accessibility. Een toetsdruk heropent de eigen bundel via `NSWorkspace`. Weigert combinaties die macOS zelf gebruikt (`CopySymbolicHotKeys`). |
-| `SettingsWindowController` | Eén opnameveld voor de sneltoets; zonder Cmd of Ctrl geweigerd met de reden. |
+| `SettingsWindowController` | Opnameveld voor de sneltoets (zonder Cmd of Ctrl geweigerd met de reden) en de schakelaar "Use Filebrowser for Show in Finder", die bij elk openen `NSFileViewer` leest. |
 
 ## Gegevensstroom van toets tot scherm
 
@@ -80,7 +82,7 @@ Sorteren gebeurt nooit in `BrowserState`: een klik op een kolomkop geeft `saveSo
 
 ## Standaard bestandsweergave
 
-Gemeten op macOS 27.2.1 met een gesigneerde proefbundel (plan `docs/plans/2026-11-24-002-feature-standaard-bestandsweergave-plan.md`).
+De schakelaar in Settings zet de globale default `NSFileViewer` op `nl.harmsen.filebrowser` of haalt hem weg. Daarna sturen apps die starten "Show in Finder" naar Filebrowser. Hieronder de metingen op macOS 27.2.1 met een gesigneerde proefbundel (plan `docs/plans/2026-11-24-002-feature-standaard-bestandsweergave-plan.md`).
 
 **Mappen openen kan niet.** De standaard-handler voor `public.folder` is niet om te zetten. `NSWorkspace.setDefaultApplication(at:toOpenContentType:)` geeft `-50 paramErr`, vanuit een CLI en vanuit de gebundelde app zelf, ook met Finder als doel. `setDefaultApplication(at:toOpenContentTypeOfFileAt:)` met een map geeft `-10815`, en de uitgefaseerde `LSSetDefaultRoleHandlerForContentType` ook `-50`. Dezelfde API werkt wel voor `public.plain-text`. Een bundel in een tijdelijke map (`/private/tmp`) krijgt bovendien de vlag `launch-disabled in-temp-dir` en telt nooit als handler. `open ~/proj` blijft dus bij Finder, en Filebrowser declareert geen documenttype.
 
