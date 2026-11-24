@@ -24,5 +24,16 @@ cp "$bin/Filebrowser" "$app/Contents/MacOS/Filebrowser"
 sed "s/__VERSION__/$version/g" Resources/Info.plist > "$app/Contents/Info.plist"
 cp assets/icon.icns "$app/Contents/Resources/icon.icns"
 
+# Liquid Glass icon (KTD18); keep the hand-made .icns, not the one actool writes.
+icon_tmp=$(mktemp -d)
+if xcrun actool assets/AppIcon.icon --compile "$icon_tmp" --platform macosx --minimum-deployment-target 27.0 \
+    --app-icon AppIcon --output-partial-info-plist "$icon_tmp/partial.plist" > /dev/null 2>&1 \
+    && [[ -f $icon_tmp/Assets.car ]]; then
+    cp "$icon_tmp/Assets.car" "$app/Contents/Resources/Assets.car"
+    plutil -insert CFBundleIconName -string AppIcon "$app/Contents/Info.plist"
+else
+    echo "warning: actool could not compile assets/AppIcon.icon; using icon.icns only" >&2
+fi
+
 codesign --force --sign "$identity" --identifier nl.harmsen.filebrowser "$app"
 echo "built $app ($version, $config) signed by $identity"
