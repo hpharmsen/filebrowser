@@ -2,16 +2,20 @@ import AppKit
 import Carbon.HIToolbox
 import FilebrowserCore
 
-/// The settings window: one field that records the system-wide hotkey (R48, KTD12).
+/// The settings window: the system-wide hotkey (R48, KTD12) and Filebrowser as the Show in Finder viewer.
 final class SettingsWindowController: NSWindowController {
     private let hotkey: GlobalHotkey
     private let recorder: HotkeyRecorder
     private let message = NSTextField(labelWithString: "")
+    private let viewer: FileViewerSetting
+    private let viewerSwitch = NSButton(checkboxWithTitle: "Use Filebrowser for Show in Finder", target: nil, action: nil)
+    private let viewerMessage = NSTextField(wrappingLabelWithString: "Applies to apps that start after the change.")
 
-    init(hotkey: GlobalHotkey, current: Hotkey) {
+    init(hotkey: GlobalHotkey, current: Hotkey, viewer: FileViewerSetting) {
         self.hotkey = hotkey
+        self.viewer = viewer
         recorder = HotkeyRecorder(current)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 380, height: 120),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 380, height: 200),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "Settings"
         window.isReleasedWhenClosed = false
@@ -19,14 +23,42 @@ final class SettingsWindowController: NSWindowController {
         recorder.onRecord = { [weak self] in self?.record($0) }
         message.textColor = .secondaryLabelColor
         message.stringValue = "Click the field and press a new combination."
-        let stack = NSStackView(views: [NSTextField(labelWithString: "Bring Filebrowser to the front with:"), recorder, message])
+        viewerSwitch.target = self
+        viewerSwitch.action = #selector(toggleViewer(_:))
+        viewerMessage.textColor = .secondaryLabelColor
+        viewerMessage.preferredMaxLayoutWidth = 340
+        let stack = NSStackView(views: [NSTextField(labelWithString: "Bring Filebrowser to the front with:"), recorder, message,
+                                        viewerSwitch, viewerMessage])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
+        stack.setCustomSpacing(20, after: message)
         recorder.widthAnchor.constraint(equalToConstant: 200).isActive = true
         recorder.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        viewerMessage.widthAnchor.constraint(equalToConstant: 340).isActive = true
         window.contentView = stack
+        window.setContentSize(stack.fittingSize)
         window.center()
+    }
+
+    /// The switch shows the real `NSFileViewer` value each time the window opens (R4).
+    override func showWindow(_ sender: Any?) {
+        viewerSwitch.state = viewer.isEnabled ? .on : .off
+        super.showWindow(sender)
+    }
+
+    /// A failed save puts the switch back and says so (R6).
+    @objc private func toggleViewer(_ sender: NSButton) {
+        let on = sender.state == .on
+        if viewer.setEnabled(on) {
+            viewerMessage.textColor = .secondaryLabelColor
+            viewerMessage.stringValue = on ? "Show in Finder opens Filebrowser in apps that start from now on. Restart a running app to use it."
+                                           : "Show in Finder goes to Finder again in apps that start from now on."
+        } else {
+            sender.state = on ? .off : .on
+            viewerMessage.textColor = .systemRed
+            viewerMessage.stringValue = "macOS did not save the setting; nothing changed."
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }

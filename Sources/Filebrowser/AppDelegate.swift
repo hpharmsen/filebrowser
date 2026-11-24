@@ -58,7 +58,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func newWindow(_ sender: Any?) { openWindow() }
 
     @objc func showSettings(_ sender: Any?) {
-        settingsWindow = settingsWindow ?? SettingsWindowController(hotkey: hotkey, current: settings.hotkey)
+        settingsWindow = settingsWindow ?? SettingsWindowController(
+            hotkey: hotkey, current: settings.hotkey,
+            viewer: FileViewerSetting(bundleID: Bundle.main.bundleIdentifier ?? "nl.harmsen.filebrowser"))
         settingsWindow?.showWindow(nil)
     }
 
