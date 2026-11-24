@@ -29,3 +29,17 @@ Laatste run: 2026-11-24, door HP, niet vanuit `/Applications` maar elders getest
 - [x] **F1** (R10, R14). Het window toont de home directory met een leeg filter. Typ `p`: de lijst toont `Pictures/`, `proj/` en `Public/`. Typ `r`: alleen `proj/` blijft over. Typ `/`: de app toont `proj` met een leeg filter. Typ de eerste letters van de volgende map en herhaal. Uitkomst: goed.
 - [x] **F2** (R40, R42, R46). Met de bronmap open: Cmd+N, typ in het nieuwe window naar een doelmap op hetzelfde volume, sleep het item uit het eerste window naar het tweede. Het item is verplaatst. Uitkomst: goed.
 - [x] **F3** (R20, R39). Item geselecteerd in de bronmap: Cmd+C, typ naar de doelmap, Cmd+Option+V. Het item staat in de doelmap en is uit de bronmap verdwenen. Cmd+[ brengt je terug naar de bronmap. Uitkomst: goed.
+
+## Standaard bestandsweergave
+
+Plan `docs/plans/2026-11-24-002-feature-standaard-bestandsweergave-plan.md`. Apps lezen `NSFileViewer` bij hun start: herstart de app waaruit je toont na elke omzetting.
+
+- [ ] **AE1** (R1). Schakelaar aan, VS Code daarna gestart: "Reveal in Finder" op `~/proj/notes.md` opent een window op `~/proj` met `notes.md` geselecteerd en in beeld. Uitkomst:
+- [ ] **AE2** (R2). Schakelaar aan, Filebrowser gesloten: "Show in Finder" op een download start Filebrowser met precies één window, op `~/Downloads`, met de download geselecteerd. Uitkomst:
+- [ ] **AE3** (R3). Een toon-verzoek voor `~/proj/a.txt`, `~/proj/b.txt` en `~/Downloads/c.pdf` geeft twee windows: `~/proj` met `a.txt` geselecteerd en `~/Downloads` met `c.pdf` geselecteerd. Uitkomst:
+- [ ] **AE4** (R5). Schakelaar uit, app daarna gestart: "Show in Finder" komt weer in Finder uit. Uitkomst:
+- [ ] **Vooraan.** Andere app vooraan, Filebrowser op de achtergrond: na tonen staat Filebrowser vooraan. Uitkomst:
+- [ ] **Welke kopie.** Na tonen draait alleen `/Applications/Filebrowser.app` (`pgrep -fl Filebrowser.app`), niet een kopie uit `.build` of `~/.Trash`. Uitkomst:
+- [ ] **Settings.** Sluiten en opnieuw openen toont dezelfde stand. Na `defaults delete -g NSFileViewer` in Terminal toont Settings uit. Uitkomst:
+- [ ] **Na installatie.** Na `./publish.sh` staat de schakelaar nog zoals hij stond. Uitkomst:
+- [ ] **Openen met selectie.** `fb ~/proj/notes.md` opent `~/proj` met `notes.md` geselecteerd; `fb ~/proj` en `fb` op een pad met een spatie werken zoals voorheen. Uitkomst:

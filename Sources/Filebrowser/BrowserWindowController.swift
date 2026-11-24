@@ -34,7 +34,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
     private var loadingTask: Task<Void, Never>?
     private var icons: [String: NSImage] = [:]
 
-    init(directory: URL, settings: SettingsStore, operations: OperationCenter,
+    init(directory: URL, select: String? = nil, settings: SettingsStore, operations: OperationCenter,
          onClose: @escaping (BrowserWindowController) -> Void) {
         self.settings = settings
         self.operations = operations
@@ -58,7 +58,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSTab
         NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged(_:)),
                                                name: SettingsStore.didChange, object: settings)
         favoritesBar.show(settings.favorites)
-        send(.navigate(directory))
+        send(.navigate(directory, select: select))
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }

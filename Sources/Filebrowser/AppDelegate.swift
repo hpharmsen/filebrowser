@@ -19,14 +19,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
-    /// `open -a` and `fb` deliver directories here, at a cold start before `applicationDidFinishLaunching` (KTD13, R49).
-    /// Each opens a new window; a file opens its directory.
+    /// `open -a`, `fb` and Show in Finder via `NSFileViewer` arrive here, at a cold start before
+    /// `applicationDidFinishLaunching` (KTD13, R49). A directory opens itself; a file or package opens its directory with it selected.
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls {
+        let windows = FileViewerRequest.windows(for: urls) { url in
             // Resolve first: isDirectoryKey does not follow a final symlink; the window keeps the logical path (AS8).
-            let isDirectory = (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
-            openWindow(at: isDirectory ? url : url.deletingLastPathComponent())
+            guard let values = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            else { return .missing }
+            return values.isDirectory == true && values.isPackage != true ? .directory : .item
         }
+        for window in windows { openWindow(at: window.directory, select: window.select) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -56,13 +58,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func newWindow(_ sender: Any?) { openWindow() }
 
     @objc func showSettings(_ sender: Any?) {
-        settingsWindow = settingsWindow ?? SettingsWindowController(hotkey: hotkey, current: settings.hotkey)
+        settingsWindow = settingsWindow ?? SettingsWindowController(
+            hotkey: hotkey, current: settings.hotkey,
+            viewer: FileViewerSetting(bundleID: Bundle.main.bundleIdentifier ?? "nl.harmsen.filebrowser"))
         settingsWindow?.showWindow(nil)
     }
 
-    /// Opens a new window on `directory` (R46).
-    func openWindow(at directory: URL = FileManager.default.homeDirectoryForCurrentUser) {
-        let controller = BrowserWindowController(directory: directory, settings: settings, operations: operations) { [weak self] closed in
+    /// Opens a new window on `directory`, with `select` selected once listed (R46).
+    func openWindow(at directory: URL = FileManager.default.homeDirectoryForCurrentUser, select: String? = nil) {
+        let controller = BrowserWindowController(directory: directory, select: select, settings: settings,
+                                                 operations: operations) { [weak self] closed in
             self?.controllers.removeAll { $0 === closed }
         }
         controllers.append(controller)
