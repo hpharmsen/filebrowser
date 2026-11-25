@@ -1,4 +1,5 @@
 import AppKit
+import FilebrowserCore
 
 /// The favorites bar above the list (R26, R27): one button per favorite, the rest behind a menu at the end (AS23).
 final class FavoritesBarView: NSView {
@@ -30,7 +31,7 @@ final class FavoritesBarView: NSView {
             let button = Self.makeButton(title: url.lastPathComponent, target: self, action: #selector(open(_:)))
             button.tag = index
             button.toolTip = url.path(percentEncoded: false)
-            button.alphaValue = Self.isExistingDirectory(url) ? 1 : 0.4
+            button.alphaValue = Self.isFolder(url) ? 1 : 0.4
             let menu = NSMenu()
             let remove = menu.addItem(withTitle: "Remove from favorites", action: #selector(remove(_:)), keyEquivalent: "")
             remove.target = self
@@ -127,8 +128,7 @@ final class FavoritesBarView: NSView {
 
     /// A directory, or a symlink to one, that is not a package, so an app never becomes a favorite.
     private static func isFolder(_ url: URL) -> Bool {
-        let values = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
-        return values?.isDirectory == true && values?.isPackage != true
+        FileViewerRequest.Kind(of: url) == .directory
     }
 
     private static func makeButton(title: String, target: AnyObject, action: Selector) -> NSButton {
@@ -139,11 +139,5 @@ final class FavoritesBarView: NSView {
         button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         button.refusesFirstResponder = true
         return button
-    }
-
-    private static func isExistingDirectory(_ url: URL) -> Bool {
-        var isDirectory: ObjCBool = false
-        return FileManager.default.fileExists(atPath: url.path(percentEncoded: false), isDirectory: &isDirectory)
-            && isDirectory.boolValue
     }
 }

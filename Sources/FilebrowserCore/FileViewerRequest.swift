@@ -33,5 +33,10 @@ public enum FileViewerRequest {
 
 extension FileViewerRequest.Kind {
     /// Reads what is at `url`; a symlink to a directory counts as a directory, a package as an item.
-    public init(of url: URL) { self = .missing }
+    public init(of url: URL) {
+        // Resolve first: isDirectoryKey does not follow a final symlink (AS8 of plan 001).
+        guard let values = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        else { self = .missing; return }
+        self = values.isDirectory == true && values.isPackage != true ? .directory : .item
+    }
 }

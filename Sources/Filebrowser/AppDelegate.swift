@@ -22,13 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `open -a`, `fb` and Show in Finder via `NSFileViewer` arrive here, at a cold start before
     /// `applicationDidFinishLaunching` (KTD13, R49). A directory opens itself; a file or package opens its directory with it selected.
     func application(_ application: NSApplication, open urls: [URL]) {
-        let windows = FileViewerRequest.windows(for: urls) { url in
-            // Resolve first: isDirectoryKey does not follow a final symlink; the window keeps the logical path (AS8).
-            guard let values = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
-            else { return .missing }
-            return values.isDirectory == true && values.isPackage != true ? .directory : .item
-        }
-        for window in windows { openWindow(at: window.directory, select: window.select) }
+        for window in FileViewerRequest.windows(for: urls, kind: FileViewerRequest.Kind.init(of:)) { openWindow(at: window.directory, select: window.select) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
