@@ -14,7 +14,7 @@ final class PathBarView: NSView, NSTextFieldDelegate {
         self.controller = controller
         super.init(frame: .zero)
         stack.orientation = .horizontal
-        stack.spacing = 0
+        stack.spacing = 2
         stack.translatesAutoresizingMaskIntoConstraints = false
         filterLabel.textColor = .controlAccentColor
         filterLabel.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
@@ -46,7 +46,11 @@ final class PathBarView: NSView, NSTextFieldDelegate {
         guard components.map(\.url) != shown else { return }
         shown = components.map(\.url)
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for (title, url) in components { stack.addArrangedSubview(button(title, url)) }
+        for (title, url) in components {
+            stack.addArrangedSubview(button(title, url))
+            // Root is its own slash; a click on a separator falls through to the bar and starts editing.
+            if title != "/" { stack.addArrangedSubview(Self.separator()) }
+        }
         stack.addArrangedSubview(filterLabel)
     }
 
@@ -108,16 +112,16 @@ final class PathBarView: NSView, NSTextFieldDelegate {
 
     private var shown: [URL] = []
 
-    /// Home is shortened to `~`; every component ends in `/`.
+    /// Home is shortened to `~`; the slashes between components are separate labels.
     private static func components(_ directory: URL) -> [(title: String, url: URL)] {
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.pathComponents
         let parts = directory.standardizedFileURL.pathComponents
         let start = parts.starts(with: home) ? home.count : 1
         var url = URL(filePath: "/" + parts[1..<start].joined(separator: "/"), directoryHint: .isDirectory)
-        var result = [(start == 1 ? "/" : "~/", url)]
+        var result = [(start == 1 ? "/" : "~", url)]
         for part in parts.dropFirst(start) {
             url = url.appending(path: part, directoryHint: .isDirectory)
-            result.append((part + "/", url))
+            result.append((part, url))
         }
         return result
     }
@@ -129,13 +133,19 @@ final class PathBarView: NSView, NSTextFieldDelegate {
         return button
     }
 
+    private static func separator() -> NSTextField {
+        let label = NSTextField(labelWithString: "/")
+        label.textColor = .secondaryLabelColor
+        return label
+    }
+
     @objc private func componentClicked(_ sender: PathButton) {
         guard let url = sender.url else { return }
         controller?.send(.navigate(url))
     }
 }
 
-/// A borderless path component that never takes the first responder and accepts dropped items (R40).
+/// A small button per path component that never takes the first responder and accepts dropped items (R40).
 private final class PathButton: NSButton {
     var url: URL?
     weak var transfers: TransferActions?
@@ -145,7 +155,7 @@ private final class PathButton: NSButton {
         self.title = title
         self.target = target
         self.action = action
-        isBordered = false
+        bezelStyle = .accessoryBarAction
         refusesFirstResponder = true
         font = .systemFont(ofSize: NSFont.systemFontSize)
         contentTintColor = .labelColor
