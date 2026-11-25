@@ -56,7 +56,6 @@ Mappen openen vanuit Terminal of andere apps (`open ~/proj`) blijft bij Finder: 
 
 #### Deferred to Follow-Up Work
 
-- Een getoond verborgen item (naam met een punt) selecteren: nu opent de map zonder selectie, omdat `BrowserState` alleen zichtbare rijen selecteert. Trigger: HP toont een verborgen file vanuit een andere app en mist de selectie.
 - Meerdere items in één map allemaal selecteren: nu wordt alleen het eerste geselecteerd (AS2). Trigger: HP toont regelmatig meerdere items tegelijk en mist de rest.
 - Een bestaand window op dezelfde map hergebruiken in plaats van een nieuw window (AS1). Trigger: HP sluit na tonen geregeld dubbele windows.
 

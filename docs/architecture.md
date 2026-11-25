@@ -36,7 +36,7 @@ SwiftPM kent geen app-product. `scripts/build_app.sh <debug|release>` bouwt de e
 | `CopyEngine` | Kopiëren en verplaatsen met `copyfile(3)`, altijd via een tijdelijke naam en een exclusieve rename. Conflictvraag, voortgang en annuleren. |
 | `DirectoryWatcher` | FSEvents op de getoonde map, kinderen en kleinkinderen, met hooguit één melding per 0,5 s. |
 | `SettingsStore` | Favorieten, sortering per map en sneltoets in `UserDefaults`, met één notificatie per wijziging. Gebonden aan de main actor. |
-| `FileViewerRequest` | Zet de URL's van `application(_:open:)` om naar windows: een map opent zichzelf, een file of pakket opent zijn map met het item geselecteerd, één window per map. |
+| `FileViewerRequest` | Zet de URL's van `application(_:open:)` om naar windows: een map opent zichzelf, een file of pakket opent zijn map met het item geselecteerd, één window per map. `Kind(of:)` leest wat er op een pad staat (symlink naar een map telt als map, een pakket als item) en wordt ook door de favorietenbalk gebruikt. |
 | `FileViewerSetting` | Leest en schrijft de globale default `NSFileViewer` met CFPreferences; uitzetten laat de waarde van een andere app staan. |
 
 ## Schil
@@ -47,7 +47,7 @@ SwiftPM kent geen app-product. `scripts/build_app.sh <debug|release>` bouwt de e
 | `MainMenu` | Het hoofdmenu in code, met de standaardselectors voor kopiëren, plakken en alles selecteren. |
 | `BrowserWindowController` | Eén window: voert invoer naar `BrowserState`, voert effecten uit, rendert, lijst en kijkt mee. Biedt `ItemActions` en `TransferActions` aan als extra doelen in de responder chain. |
 | `FileTableView` (+`Keyboard`, +`DragDrop`) | De lijst: de toetsroute via de tekstinvoer van AppKit, rijen slepen als file-URL en drops op een directory-rij of het lege vlak. |
-| `PathBarView` | Klikbare padonderdelen met het filter erachter, bewerkbaar als tekst; elk onderdeel is een dropdoel. |
+| `PathBarView` | Padonderdelen als kleine knoppen met losse `/`-labels ertussen en het filter erachter; een klik op een `/` of de lege balk maakt het pad bewerkbaar. Elk onderdeel is een dropdoel. |
 | `FavoritesBarView` | Favorietenknoppen; een drop op een knop verplaatst of kopieert erheen, een map tussen de knoppen wordt favoriet. |
 | `PreviewPaneController`, `MetadataView`, `InfoPanelController` | Preview pane, Quick Look en Get info. |
 | `ContextMenuBuilder`, `ItemActions`, `InputSheets` | Rechtermuis-menu uit `MenuModel` en de item-acties met hun invoervelden. |
