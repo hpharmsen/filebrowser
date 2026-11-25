@@ -880,11 +880,32 @@ private struct Window {
         #expect(w.selected.isEmpty)
         #expect(w.state.focus == .filter)
         #expect(!w.state.commandTargets.contains(w.url("zzz.txt")))
+    }
+
+    /// A requested dot-name with an empty filter sets the filter to `.` so it shows and is selected.
+    @Test func navigateWithSelectionOfDotNameShowsHiddenItems() throws {
+        var w = try Window("/Users/hp", home)
         w.send(.navigate(dir("/Users/hp"), select: ".hidden"))
-        w.key(.escape)
         try w.arrive(home + [".hidden"], in: "/Users/hp")
+        #expect(w.state.filter == ".")
+        #expect(w.selected == [".hidden"])
+        #expect(w.effects == [.scrollTo(w.url(".hidden"))])
+        var v = try Window("/a", ["x"])
+        v.send(.navigate(dir("/Users/hp"), select: ".zshrc"))
+        try v.arrive(home + [".zshrc"], in: "/Users/hp")
+        #expect(v.state.filter == ".")
+        #expect(v.selected == [".zshrc"])
+    }
+
+    /// Renaming under a filter to a name the filter hides leaves nothing selected, not the neighbor.
+    @Test func renameHiddenByFilterClearsSelection() throws {
+        var w = try Window("/Users/hp", home)
+        w.type("p")
+        w.select("plan.md")
+        w.send(.navigate(dir("/Users/hp"), select: "zzz.md"))
+        try w.arrive(home.filter { $0 != "plan.md" } + ["zzz.md"], in: "/Users/hp")
         #expect(w.selected.isEmpty)
-        #expect(w.effects.isEmpty)
+        #expect(w.state.focus == .filter)
     }
 
     @Test func navigateToShownDirectoryDuringRefreshSelectsAfterQueuedRelisting() throws {
