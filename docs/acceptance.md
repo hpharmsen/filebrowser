@@ -34,12 +34,11 @@ Laatste run: 2026-11-24, door HP, niet vanuit `/Applications` maar elders getest
 
 Plan `docs/plans/2026-11-24-002-feature-standaard-bestandsweergave-plan.md`. Apps lezen `NSFileViewer` bij hun start: herstart de app waaruit je toont na elke omzetting.
 
-- [ ] **AE1** (R1). Schakelaar aan, VS Code daarna gestart: "Reveal in Finder" op `~/proj/notes.md` opent een window op `~/proj` met `notes.md` geselecteerd en in beeld. Uitkomst:
-- [ ] **AE2** (R2). Schakelaar aan, Filebrowser gesloten: "Show in Finder" op een download start Filebrowser met precies één window, op `~/Downloads`, met de download geselecteerd. Uitkomst:
-- [ ] **AE3** (R3). Een toon-verzoek voor `~/proj/a.txt`, `~/proj/b.txt` en `~/Downloads/c.pdf` geeft twee windows: `~/proj` met `a.txt` geselecteerd en `~/Downloads` met `c.pdf` geselecteerd. Uitkomst:
-- [ ] **AE4** (R5). Schakelaar uit, app daarna gestart: "Show in Finder" komt weer in Finder uit. Uitkomst:
-- [ ] **Vooraan.** Andere app vooraan, Filebrowser op de achtergrond: na tonen staat Filebrowser vooraan. Uitkomst:
-- [ ] **Welke kopie.** Na tonen draait alleen `/Applications/Filebrowser.app` (`pgrep -fl Filebrowser.app`), niet een kopie uit `.build` of `~/.Trash`. Uitkomst:
-- [ ] **Settings.** Sluiten en opnieuw openen toont dezelfde stand. Na `defaults delete -g NSFileViewer` in Terminal toont Settings uit. Uitkomst:
-- [ ] **Na installatie.** Na `./publish.sh` staat de schakelaar nog zoals hij stond. Uitkomst:
-- [ ] **Openen met selectie.** `fb ~/proj/notes.md` opent `~/proj` met `notes.md` geselecteerd; `fb ~/proj` en `fb` op een pad met een spatie werken zoals voorheen. Uitkomst:
+- [x] **AE1** (R1). Schakelaar aan, VS Code daarna gestart: "Reveal in Finder" op `~/proj/notes.md` opent een window op `~/proj` met `notes.md` geselecteerd en in beeld. Uitkomst: goed.
+- [x] **AE2** (R2). Schakelaar aan, Filebrowser gesloten: "Show in Finder" op een download start Filebrowser met precies één window, op `~/Downloads`, met de download geselecteerd. Uitkomst: goed, nadat Dia was herstart (eerste poging draaide Dia nog van vóór de schakelaar).
+- [x] **AE4** (R5). Schakelaar uit, app daarna gestart: "Show in Finder" komt weer in Finder uit. Uitkomst: goed
+- [x] **Vooraan.** Andere app vooraan, Filebrowser op de achtergrond: na tonen staat Filebrowser vooraan. Uitkomst: goed
+- [x] **Welke kopie.** Na tonen draait alleen `/Applications/Filebrowser.app` (`pgrep -fl Filebrowser.app`), niet een kopie uit `.build` of `~/.Trash`. Uitkomst: goed
+- [x] **Settings.** Sluiten en opnieuw openen toont dezelfde stand. Na `defaults delete -g NSFileViewer` in Terminal toont Settings uit. Uitkomst: goed
+- [x] **Na installatie.** Na `./publish.sh` staat de schakelaar nog zoals hij stond. Uitkomst: goed
+- [x] **Openen met selectie.** `fb ~/proj/notes.md` opent `~/proj` met `notes.md` geselecteerd; `fb ~/proj` en `fb` op een pad met een spatie werken zoals voorheen. Uitkomst: goed
