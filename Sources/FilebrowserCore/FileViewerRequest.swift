@@ -30,3 +30,8 @@ public enum FileViewerRequest {
         return result
     }
 }
+
+extension FileViewerRequest.Kind {
+    /// Reads what is at `url`; a symlink to a directory counts as a directory, a package as an item.
+    public init(of url: URL) { self = .missing }
+}

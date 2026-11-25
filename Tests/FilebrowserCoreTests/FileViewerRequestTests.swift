@@ -54,4 +54,17 @@ import Testing
     @Test func symlinkToDirectoryKeepsLogicalPath() {
         #expect(windows(["/Users/hp/link-to-proj/"]).elementsEqual([("/Users/hp/link-to-proj", nil)], by: ==))
     }
+
+    /// The real lookup follows symlinks and treats packages and broken links as items.
+    @Test func kindOfRealPaths() throws {
+        let tmp = try TempDir()
+        let map = try tmp.dir("map")
+        typealias Kind = FileViewerRequest.Kind
+        #expect(Kind(of: map) == .directory)
+        #expect(Kind(of: try tmp.link("naar-map", to: map.path)) == .directory)
+        #expect(Kind(of: try tmp.file("a.txt")) == .item)
+        #expect(Kind(of: try tmp.dir("Tool.app")) == .item)
+        #expect(Kind(of: try tmp.link("kapot", to: "/nergens")) == .item)
+        #expect(Kind(of: tmp.url.appending(path: "weg")) == .missing)
+    }
 }
