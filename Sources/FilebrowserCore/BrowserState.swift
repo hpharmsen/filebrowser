@@ -359,9 +359,16 @@ public struct BrowserState: Sendable {
 
     // MARK: Helpers
 
-    /// Selects and reveals `name` only when the filter shows it, so a hidden item never becomes a command target.
+    /// Selects and reveals `name`. A dot-name under an empty filter sets the filter to `.` so it shows;
+    /// a name a typed filter hides is not selected, and neither is its neighbor, so it never becomes a command target.
     private mutating func reveal(_ name: String?) -> [Effect] {
-        guard let name, let row = visibleRows.first(where: { items[$0].name == name }) else { return [] }
+        guard let name, items.contains(where: { $0.name == name }) else { return [] }
+        if filter.isEmpty, name.hasPrefix(".") { setFilter(".") }
+        guard let row = visibleRows.first(where: { items[$0].name == name }) else {
+            selection = []
+            focus = .filter
+            return []
+        }
         selection = [items[row].url]
         focus = .list
         return [.scrollTo(items[row].url)]
