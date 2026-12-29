@@ -7,6 +7,11 @@ extension FileTableView: NSTextInputClient {
     /// Delivers `event` at the window's input point; returns false to leave the key to the table itself.
     func routeKey(_ event: NSEvent) -> Bool {
         guard !event.modifierFlags.contains(.command) else { return false }
+        // Shift+Enter renames, like F2 from the menu.
+        if event.modifierFlags.contains(.shift), event.keyCode == Self.returnKey || event.keyCode == Self.keypadEnterKey {
+            controller?.send(.command(.rename))
+            return true
+        }
         let route = keyRoute
         route.repeated = event.isARepeat
         route.toTable = false
@@ -79,6 +84,9 @@ extension FileTableView: NSTextInputClient {
     func characterIndex(for point: NSPoint) -> Int { NSNotFound }
 
     // MARK: State
+
+    private static let returnKey: UInt16 = 36
+    private static let keypadEnterKey: UInt16 = 76
 
     private static let contractKeys: [Selector: BrowserState.Key] = [
         #selector(NSResponder.moveUp(_:)): .up,
